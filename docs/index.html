@@ -1,6 +1,74 @@
 <!doctype html>
 <html lang="en">
 <head>
+<script>
+/* save.js - the native save mirror (audit F-01 / F-02, owner's pick 2A). See SaveBridge.java for why.
+
+   Put first in <head> by tools/build-web.sh, so it runs before Seedborn or the idle layer reads a save:
+   1. restore: a key whose native copy has a higher revision than this page last saw (WebView lost the flush, or
+      another copy of the page saved since) is put back into localStorage before anyone reads it;
+   2. mirror: every setItem / removeItem of the game's keys is written to SaveBridge first, synchronously.
+   The game in front always wins (force). The live wallpaper (#wallpaper) passes the revision it last saw, and when
+   the game has saved since, its write is refused and it takes the newer copy instead (F-01). It never writes trades.
+
+   Without SaveBridge (a browser, the iPhone web version, the test harness unless it fakes one) this does nothing. */
+(() => {
+  "use strict";
+  const B = window.SaveBridge;
+  if (!B || typeof B.write !== "function") return;
+  let ls;
+  try { ls = window.localStorage; } catch (_) { return; }
+  const WALL = location.hash === "#wallpaper";
+  const watched = k => k === "seedborn.idle.v1" || k === "seedborn.idle.v1.trades" || k.startsWith("seedborn.vault");
+  const RK = k => "seedborn.saverev." + k;   // the revision this phone's localStorage holds, per key (not watched)
+  const P = Storage.prototype, set0 = P.setItem, get0 = P.getItem, rm0 = P.removeItem;
+  const seen = {};                          // the revision THIS page last read or wrote, per key
+  const SAVE = window.SEEDBORN_SAVE = { restored: [], refused: 0, failed: 0, rev: k => seen[k] || 0 };
+
+  const native = k => { try { return JSON.parse(B.read(k)); } catch (_) { return { rev: 0, v: null }; } };
+  const note = (k, r) => { seen[k] = r; try { set0.call(ls, RK(k), String(r)); } catch (_) {} };
+  const put = (k, v) => { try { if (v === null || v === undefined) rm0.call(ls, k); else set0.call(ls, k, v); } catch (_) {} };
+
+  // 1. restore
+  let keys = [];
+  try { keys = JSON.parse(B.keys()); } catch (_) {}
+  for (const k of keys) {
+    if (!watched(k)) continue;
+    const n = native(k), mine = +get0.call(ls, RK(k)) || 0;
+    if (n.rev > mine) { put(k, n.v); note(k, n.rev); SAVE.restored.push(k); }
+    else seen[k] = n.rev;
+  }
+  // A save from before this mirror existed (or a first start): copy it across now, so it is safe from the start.
+  if (!WALL) for (let i = 0; i < ls.length; i++) {
+    const k = ls.key(i);
+    if (k && watched(k) && !seen[k]) { const r = B.write(k, get0.call(ls, k), 0, true); if (r > 0) note(k, r); }
+  }
+
+  // 2. mirror
+  function mirror(k, v) {   // true: go on and write localStorage too
+    if (WALL && k === "seedborn.idle.v1.trades") return false;   // trades are made in the game in front only
+    const r = B.write(k, v, seen[k] || 0, !WALL);
+    if (r > 0) { note(k, r); return true; }
+    if (r < 0) {                          // refused: the game saved since this page read it; take the newer copy
+      SAVE.refused++;
+      const n = native(k); put(k, n.v); note(k, n.rev);
+      return false;
+    }
+    SAVE.failed++; return true;           // the native write failed: localStorage still has it, as before
+  }
+  P.setItem = function (k, v) {
+    k = String(k);
+    if (this === ls && watched(k) && !mirror(k, String(v))) return;
+    return set0.call(this, k, v);
+  };
+  P.removeItem = function (k) {
+    k = String(k);
+    if (this === ls && watched(k) && !mirror(k, null)) return;
+    return rm0.call(this, k);
+  };
+})();
+</script>
+
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
 <meta name="theme-color" content="#0a0a0f" />
@@ -721,6 +789,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="Seedborn Idle" />
+<script>if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});</script>
 </head>
 <body>
 <div id="stage"><canvas id="game"></canvas></div>
@@ -11046,6 +11115,9 @@ body { overscroll-behavior: none; user-select: none; -webkit-user-select: none; 
 .ix-unlock.nudge span { animation: ixNudge .5s cubic-bezier(.2,1.6,.4,1); }   /* the words jump, the strip stays put */
 @keyframes ixNudge { 30% { transform: translateY(-16px); } }
 .ix-bottom { padding-bottom: 50px; }
+/* F-27: in a browser there is no lock screen to swipe away, and the strip sat on the iPhone's Home Indicator */
+.ix.noapp .ix-unlock { display: none !important; }
+.ix.noapp .ix-bottom { padding-bottom: calc(env(safe-area-inset-bottom) + 10px); }
 
 /* 0.7.0: lock screen setup, and the live wallpaper's quiet layout */
 .ix-lock.on { background: #12301ccc; border-color: #6fe07a; }
@@ -11390,6 +11462,11 @@ body { overscroll-behavior: none; user-select: none; -webkit-user-select: none; 
 .ix-psetup { font-size: 12px; opacity: .8; }
 .ix-ptot { font-weight: 700; margin-top: 4px; }
 .ix-ask { z-index: 12; }   /* 0.19.0: the ⚡ card opens on a tap, so it sits above an open trade panel (Leave party must be reachable) */
+.ix-code { display: block; width: 100%; box-sizing: border-box; height: 84px; margin: 8px 0; padding: 8px; border-radius: 8px;
+  background: #0008; color: #e8e2ff; border: 1px solid #fff3; font: 11px/1.3 ui-monospace, monospace; word-break: break-all; resize: none; }
+.ix-sb { display: block; width: 100%; padding: 10px; border-radius: 10px; background: #e8b13a; color: #1a1206; border: 0; font: inherit; font-weight: 800; }
+.ix-smsg { color: #ff8a7a; font-size: 13px; min-height: 1em; margin: 4px 0; }
+.ix-save[hidden] { display: none !important; }
 </style>
 <script>
 window.SEEDBORN_SPRITES = {"source":"KayKit Character Packs: Adventurers 1.0 and Skeletons 1.0, CC0, Kay Lousberg (kaylousberg.com)","sheets":{"knight":{"file":"knight.webp","size":172,"cols":16,"anchor":[86,104.2575471993126],"clips":{"run":{"row":0,"frames":16,"fps":10},"idle":{"row":8,"frames":4,"fps":10},"death":{"row":16,"frames":6,"fps":12}},"scale":1.8},"barbarian":{"file":"barbarian.webp","size":172,"cols":16,"anchor":[86,104.2575471993126],"clips":{"run":{"row":0,"frames":16,"fps":10},"idle":{"row":8,"frames":4,"fps":10},"death":{"row":16,"frames":6,"fps":12}},"scale":1.8},"mage":{"file":"mage.webp","size":172,"cols":16,"anchor":[86,104.2575471993126],"clips":{"run":{"row":0,"frames":16,"fps":10},"idle":{"row":8,"frames":4,"fps":10},"death":{"row":16,"frames":6,"fps":12}},"scale":1.8},"rogue":{"file":"rogue.webp","size":172,"cols":16,"anchor":[86,104.2575471993126],"clips":{"run":{"row":0,"frames":16,"fps":10},"idle":{"row":8,"frames":4,"fps":10},"death":{"row":16,"frames":6,"fps":12}},"scale":1.8},"hooded":{"file":"hooded.webp","size":172,"cols":16,"anchor":[86,104.2575471993126],"clips":{"run":{"row":0,"frames":16,"fps":10},"idle":{"row":8,"frames":4,"fps":10},"death":{"row":16,"frames":6,"fps":12}},"scale":1.8},"minion":{"file":"minion.webp","size":144,"cols":12,"anchor":[72,87.28538835291288],"clips":{"walk":{"row":0,"frames":12,"fps":10},"death":{"row":8,"frames":7,"fps":12}},"scale":1.8},"warrior":{"file":"warrior.webp","size":144,"cols":12,"anchor":[72,87.28538835291288],"clips":{"walk":{"row":0,"frames":12,"fps":10},"death":{"row":8,"frames":7,"fps":12}},"scale":1.8},"skmage":{"file":"skmage.webp","size":144,"cols":12,"anchor":[72,87.28538835291288],"clips":{"walk":{"row":0,"frames":12,"fps":10},"death":{"row":8,"frames":7,"fps":12}},"scale":1.8},"skrogue":{"file":"skrogue.webp","size":144,"cols":12,"anchor":[72,87.28538835291288],"clips":{"walk":{"row":0,"frames":12,"fps":10},"death":{"row":8,"frames":7,"fps":12}},"scale":1.8}},"icons":{"Repeater":"icon-repeater.webp","Scattergun":"icon-scattergun.webp","Railspike":"icon-railspike.webp","Arcthrower":"icon-arcthrower.webp","Flakcannon":"icon-flakcannon.webp","Lance":"icon-lance.webp","Orbiter":"icon-orbiter.webp","Sidearm":"icon-sidearm.webp"},"portraits":{"knight":{"file":"face-knight.webp","size":160,"eyes":[[54,72],[98,72]],"mouth":[76,93],"skin":["#d7a786","#d2a383","#c19476","#997258"]},"barbarian":{"file":"face-barbarian.webp","size":160,"eyes":[[54,72],[98,72]],"mouth":[76,93],"skin":["#e9ad88","#fdd0a5","#eaaf88","#b28162"]},"mage":{"file":"face-mage.webp","size":160,"eyes":[[54,72],[98,72]],"mouth":[76,93],"skin":["#ddab89","#daa987","#ca9c7b","#a0785c"]},"rogue":{"file":"face-rogue.webp","size":160,"eyes":[[54,72],[98,72]],"mouth":[76,93],"skin":["#d7a07d","#dba684","#ca9877","#a67a5d"]},"hooded":{"file":"face-hooded.webp","size":160,"eyes":[[54,72],[98,72]],"mouth":[76,93],"skin":["#df9c74","#d8956f","#c78864","#a16c4d"]}},"stages":{"unitsWide":16,"unitsDeep":36,"pxPerUnit":56,"elevation":52,"source":"KayKit Dungeon Remastered 1.0 and Halloween Bits 1.0, CC0, Kay Lousberg (kaylousberg.com)","stages":[{"id":"crypt","name":"The Crypt Halls","file":"stage-crypt.webp"},{"id":"graveyard","name":"Whispering Graveyard","file":"stage-graveyard.webp"},{"id":"meadhall","name":"The Mead Hall","file":"stage-meadhall.webp"},{"id":"hollow","name":"Pumpkin Hollow","file":"stage-hollow.webp"},{"id":"frost","name":"The Frost Vault","file":"stage-frost.webp"}]}};
@@ -11473,7 +11550,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
 
   /* ---------- effects ---------- */
   const lastAt = {};
-  const RATE = { hit: 0.045, kill: 0.07, hurt: 0.25, coin: 0.06 };   // seconds between repeats, so a crowd is not noise
+  const RATE = { hit: 0.045, kill: 0.07, hurt: 0.25, coin: 0.06, telegraph: 0.18, slam: 0.12, streak: 0.05 };   // seconds between repeats, so a crowd is not noise
   const FX = {
     hit(t) { noise(t, 0.06, { vol: 0.12, freq: 1800 + Math.random() * 900, q: 1.4 }); },
     crit(t) { noise(t, 0.08, { vol: 0.2, freq: 2600, q: 2 }); tone(N(88), t, 0.09, { type: "square", vol: 0.05, wet: 0.1 }); },
@@ -11504,6 +11581,21 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     reveal(t) { for (let i = 0; i < 9; i++) tone(N(72 + i * 2), t + i * 0.1, 0.25, { type: "triangle", vol: 0.04 + i * 0.006, wet: 0.6 }); noise(t, 1.0, { vol: 0.05, freq: 3000, q: 0.6, type: "highpass", sweep: 2 }); },
     gamble(t) { for (let i = 0; i < 7; i++) noise(t + i * 0.055 + Math.random() * 0.02, 0.04, { vol: 0.14, freq: 1600 + Math.random() * 1400, q: 5 }); },
     mystic(t) { [0, 3, 7, 10, 14].forEach((s, i) => tone(N(79 + s), t + i * 0.06, 0.6, { vol: 0.05, wet: 0.8, glide: 1.02 })); noise(t, 0.6, { vol: 0.04, freq: 5000, q: 0.5, type: "highpass" }); },
+    // The boss fight (S-grade, boss-arena-spec 2.3). Each is short and sits in its own band, so they layer cleanly.
+    telegraph(t) {   // a red zone starts: a low sweep and a double heartbeat
+      tone(95, t, 0.38, { type: "triangle", vol: 0.2, glide: 48 / 95, wet: 0.25 });
+      tone(62, t + 0.02, 0.09, { vol: 0.22, glide: 0.6, wet: 0 }); tone(58, t + 0.16, 0.1, { vol: 0.18, glide: 0.6, wet: 0 });
+    },
+    dash(t) { noise(t, 0.14, { vol: 0.16, freq: 1200, q: 0.9, sweep: 380 / 1200 }); },
+    perfect(t) { [587, 880, 1175].forEach((f, i) => tone(f, t + i * 0.06, 0.24 - i * 0.03, { type: "triangle", vol: 0.12, wet: 0.7 })); },
+    slam(t) { tone(110, t, 0.26, { type: "sine", vol: 0.34, glide: 34 / 110, wet: 0.2 }); noise(t, 0.18, { vol: 0.2, freq: 420, q: 1.1 }); },
+    bossIntro(t) {   // a war horn: a fifth on low saws through a closed filter, swelling
+      [110, 165].forEach(f => tone(f, t, 0.75, { type: "sawtooth", vol: 0.12, attack: 0.12, filter: 420, wet: 0.5 }));
+      tone(55, t, 0.8, { type: "sine", vol: 0.14, attack: 0.1, wet: 0.3 });
+    },
+    bossWin(t) { [262, 330, 392, 523].forEach((f, i) => tone(f, t + i * 0.12, i === 3 ? 0.55 : 0.2, { type: "square", vol: 0.07, filter: 3200, wet: 0.5 })); FX.coin(t + 0.6); },
+    temper(t) { tone(740, t, 0.22, { type: "triangle", vol: 0.12, wet: 0.4 }); tone(1190, t, 0.18, { type: "sine", vol: 0.09, wet: 0.4 }); noise(t, 0.03, { vol: 0.2, freq: 4200, q: 3 }); },
+    streak(t, n) { tone(440 * Math.pow(1.06, Math.min(+n || 0, 12)), t, 0.08, { type: "triangle", vol: 0.09, wet: 0.3 }); },
   };
 
   /* ---------- music: a generated dungeon loop that follows the game ----------
@@ -11565,7 +11657,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       if (!started) { started = true; nextAt = ac.currentTime + 0.1; }
       fadeTo(1, 1.2);
     }).catch(() => {});
-    if (!timer) timer = setInterval(scheduleMusic, 120);
+    if (!timer && mode === "all") timer = setInterval(scheduleMusic, 120);   // F-22: no music clock in fx-only mode
   }
   function stop() {
     if (timer) { clearInterval(timer); timer = null; }
@@ -11583,6 +11675,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       mode = mode === "all" ? "fx" : mode === "fx" ? "off" : "all";
       try { localStorage.setItem(KEY, mode); } catch (_) {}
       if (ac) { musicBus.gain.value = mode === "all" ? VOL.music : 0; fxBus.gain.value = mode === "off" ? 0 : VOL.fx; }
+      if (mode !== "all" && timer) { clearInterval(timer); timer = null; }
+      if (ac) nextAt = Math.max(nextAt, ac.currentTime + 0.1);
       if (mode === "off") stop(); else start();
       return mode;
     },
@@ -11593,6 +11687,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       lastAt[name] = t;
       FX[name](t + 0.01, arg);
     },
+    has: name => !!FX[name],   // for tests
     say, hero,
     mood(m) { if (m !== moodNow) moodNow = m; },
     start,
@@ -11659,6 +11754,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   };
   // A foe is drawn as its type's skeleton on this stage. A Warden keeps the warrior, so the boss reads the same.
   function foeArt(f) {
+    if (f.art) return f.art;   // the boss fight's five bosses name their own skeleton and size (web/boss.js)
     const t = (f.type && f.type.id) || "walker";
     if (t === "boss") return FOES.boss;
     return ((STAGE_SET[stageId] || {}).lineup || {})[t] || FOES[t] || FOES.walker;
@@ -12060,6 +12156,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   // The live wallpaper loads this page as idle.html#wallpaper: no clock (the phone draws its own), no buttons
   // (a wallpaper cannot be tapped on the lock screen), no sound, no Party radio.
   const WALL = location.hash === "#wallpaper";
+  // No Android app around this page (a browser, the iPhone/iPad web version): no lock screen, so no swipe-up strip.
+  const NOAPP = !window.LockBridge;
 
   /* ---------- state ---------- */
   const PACES = [0.75, 1, 2];
@@ -12123,6 +12221,11 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       // Items on offer in a trade (link play's inv.hold): item id -> a short label. Local only, never in a record.
       holds: Object.fromEntries(Object.entries(d.holds && typeof d.holds === "object" ? d.holds : {})
         .filter(([k, v]) => typeof k === "string" && k.length <= 80 && typeof v === "string").slice(0, 64).map(([k, v]) => [k, v.slice(0, 60)])),
+      // 👑 The boss fight's tiers (web/boss.js; owner 5 Dec: "boss-only tiers"): 0 Normal, 1-10 Torment I-X. Only a boss
+      // win moves maxTier (the idle run never does); bossCleared holds the "stage:tier" first clears.
+      tier: Math.max(0, Math.min(10, d.tier | 0)), maxTier: Math.max(0, Math.min(10, d.maxTier | 0)),
+      bossCleared: Object.fromEntries(Object.entries(d.bossCleared && typeof d.bossCleared === "object" ? d.bossCleared : {})
+        .filter(([k, v]) => /^[a-z]{1,12}:\d{1,2}$/.test(k) && v === true).slice(0, 60)),
     };
   }
   /* An item record, from this phone's own save or from another phone, cleaned to its shape: either something itemOf
@@ -12624,12 +12727,15 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   // and armorParts all make it. Cheap, so the table can look at many drop numbers.
   const tierAt = (k, n, f) => rollRarity(mulberry32(k === "w" ? (S.seed ^ Math.imul(n, 0x9E3779B1)) >>> 0 : pieceSeed(S.seed >>> 0, { n }, k)), ladderFor(f)).id;
   /* What this drop is. how: "kill" (a kill drop: the only kind that moves the pity, as Diablo's counted kills), "warden"
-     (Rare or better), "end" (a run's end). Returns the record, and whether smart loot made it an upgrade. */
+     (Rare or better), "boss" (a boss fight's first clear: Legendary or better; owner 5 Dec), "end" (a run's end).
+     Returns the record, and whether smart loot made it an upgrade. A "boss" drop only chooses among the same drop
+     numbers, so its record rebuilds as any other (LOOT_V unchanged). */
   function chooseDrop(wave, how) {
     const f = Math.max(1, wave | 0), n0 = S.drops, L = S.luck, b = luckBand(f), kill = how === "kill";
     const R = mulberry32((S.seed ^ Math.imul(n0 + 1, 0x7A11E5)) >>> 0);
     const hz = k => kill ? luckHz(LUCK.base[k][b], L[k], LUCK.by[k], LUCK.curve[k]) : LUCK.base[k][b];
-    const want = R() < hz("u") ? "unique" : R() < hz("m") ? "mythic" : R() < hz("l") ? "legend" : null;
+    let want = R() < hz("u") ? "unique" : R() < hz("m") ? "mythic" : R() < hz("l") ? "legend" : null;
+    if (how === "boss" && !want) want = "legend";
     const wantSet = !!want && kill && R() < luckHz(0, L.s, LUCK.by.s, LUCK.curve.s);
     const smart = R() < LUCK.smart;
     const ff = want ? Math.max(f, LUCK.floor[want]) : f, low = how === "warden" ? 1 : 0;
@@ -13117,7 +13223,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         <div class="ix-res"><div class="ix-name"></div>
           <div class="ix-hpbox"><div class="ix-bar ix-hp"><i></i></div><span class="ix-hpn"></span></div>
           <div class="ix-stats"><span class="ix-gold">0</span><span class="ix-fl">🏰 <b>1</b></span><span class="ix-kl">💀 <b>0</b></span><span class="ix-best">🏆 0</span></div></div></div>
-      <div class="ix-btns"><button class="ix-bag" aria-label="Bag">🎒<i hidden></i></button><button class="ix-party" aria-label="Party">⚡</button><button class="ix-snd" aria-label="Sound">🔊</button><button class="ix-speed" aria-label="Speed">¾×</button><button class="ix-lock" aria-label="Lock screen">🔒</button><button class="ix-get" aria-label="Get the game and updates">📲</button><button class="ix-help" aria-label="Guide">❓</button></div>
+      <div class="ix-btns"><button class="ix-bag" aria-label="Bag">🎒<i hidden></i></button><button class="ix-party" aria-label="Party">⚡</button><button class="ix-snd" aria-label="Sound">🔊</button><button class="ix-speed" aria-label="Speed">¾×</button><button class="ix-lock" aria-label="Lock screen">🔒</button><button class="ix-get" aria-label="Get the game and updates">📲</button><button class="ix-save" aria-label="Back up or restore your hero" hidden>💾</button><button class="ix-help" aria-label="Guide">❓</button></div>
     </div>
     <div class="ix-say" hidden></div>
     <div class="ix-stage" hidden></div>
@@ -13417,6 +13523,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       $("div", "ix-gt", g).textContent = title;
       for (const [sym, text] of rows) {
         if (sym === "🔁" && !TRADE.on) continue;     // no promise of trading in a build that has it switched off
+        if (NOAPP && (sym === "🔒" || sym === "⌃" || /Keep it working/.test(text))) continue;   // F-27: the lock screen is the app's
         const r = $("div", "ix-gr", g); $("span", "ix-gs", r).textContent = sym; $("span", "", r).textContent = text; }
     }
     $("div", "ix-gt", g).textContent = "Journal";
@@ -13431,6 +13538,71 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   }
   el.help.addEventListener("click", e => { e.stopPropagation(); if (!invEl.hidden) INV.close(); el.guide.hidden ? openGuide() : (el.guide.hidden = true); });
   if (!localStorage.getItem(KEY + ".guided")) el.help.classList.add("new");   // a first-time glow until it is opened once
+
+  /* ---------- F-28: a save code for the browser version (iPhone/iPad). Safari may clear a site's storage after
+     7 days without a visit, and the app's SaveBridge does not exist there, so the player keeps a copy themselves:
+     the hero, the trade memo and Seedborn's vault (gold) as one pasteable code. */
+  const BACKUP = {
+    PREFIX: "SBI1:",
+    mine: k => k === KEY || k === KEY + ".trades" || k.startsWith("seedborn.vault"),
+    make() {
+      save(); try { if (typeof VAULT !== "undefined" && VAULT.save) VAULT.save(); } catch (_) {}   // Seedborn's VAULT is a global const, not on window
+      const k = {};
+      for (let i = 0; i < localStorage.length; i++) { const n = localStorage.key(i); if (n && this.mine(n)) k[n] = localStorage.getItem(n); }
+      return this.PREFIX + btoa(unescape(encodeURIComponent(JSON.stringify({ v: 1, at: Date.now(), k }))));
+    },
+    read(code) {   // the backup inside a code, or a reason it is not one
+      code = String(code || "").replace(/\s+/g, "");
+      if (!code.startsWith(this.PREFIX)) return { err: "That is not a Seedborn Idle save code." };
+      let d; try { d = JSON.parse(decodeURIComponent(escape(atob(code.slice(this.PREFIX.length))))); } catch (_) { return { err: "That code is cut short or damaged. Copy all of it." }; }
+      let h; try { h = JSON.parse(d.k[KEY]); } catch (_) {}
+      if (!d || d.v !== 1 || !h || typeof h.seed !== "number") return { err: "That code has no hero in it." };
+      for (const n of Object.keys(d.k)) if (!this.mine(n) || typeof d.k[n] !== "string") return { err: "That code has something in it that is not a save." };
+      return { d, hero: h };
+    },
+    restore(d) {
+      for (const n of Object.keys(d.k)) localStorage.setItem(n, d.k[n]);
+      // Nothing may save over it before the reload: the game and Seedborn both save on pagehide.
+      const P = Storage.prototype, set0 = P.setItem, rm0 = P.removeItem, mine = this.mine;
+      P.setItem = function (n, v) { if (this === localStorage && mine(String(n))) return; return set0.call(this, n, v); };
+      P.removeItem = function (n) { if (this === localStorage && mine(String(n))) return; return rm0.call(this, n); };
+      location.reload();
+    },
+  };
+  function openBackup() {
+    const g = el.guide; g.innerHTML = "";
+    $("div", "ix-gh", g).innerHTML = "<b>💾 Back up your hero</b>";
+    $("div", "ix-gr", g).textContent = "Safari can clear this game's save if you don't open it for 7 days. Copy this code and keep it somewhere safe, like Notes or a message to yourself.";
+    const out = $("textarea", "ix-code", g); out.readOnly = true; out.value = BACKUP.make();
+    const cp = $("button", "ix-sb", g); cp.textContent = "Copy the code";
+    cp.onclick = async e => {
+      e.stopPropagation(); out.select();
+      let ok = false; try { await navigator.clipboard.writeText(out.value); ok = true; } catch (_) { try { ok = document.execCommand("copy"); } catch (_) {} }
+      cp.textContent = ok ? "Copied ✓" : "Select it and copy";
+    };
+    $("div", "ix-gt", g).textContent = "Restore";
+    $("div", "ix-gr", g).textContent = "Paste a code here to bring that hero back. It replaces the hero on this phone.";
+    const inp = $("textarea", "ix-code", g); inp.placeholder = "Paste your save code";
+    const msg = $("div", "ix-smsg", g);
+    const rs = $("button", "ix-sb", g); rs.textContent = "Restore this hero";
+    rs.onclick = e => {
+      e.stopPropagation();
+      const r = BACKUP.read(inp.value);
+      if (r.err) { msg.textContent = r.err; return; }
+      const who = `${heroName(r.hero.seed)} (best floor ${r.hero.best | 0}, ${r.hero.kills | 0} kills)`;
+      if (!confirm(`Replace the hero on this phone with ${who}?`)) return;
+      BACKUP.restore(r.d);
+    };
+    const x = $("button", "ix-gx", g); x.textContent = "✕"; x.setAttribute("aria-label", "Close"); g.prepend(x);
+    x.onclick = e => { e.stopPropagation(); g.hidden = true; };
+    g.hidden = false; g.scrollTop = 0;
+  }
+  el.save = q(".ix-save");
+  if (NOAPP && !WALL) {
+    el.save.hidden = false;
+    el.save.addEventListener("click", e => { e.stopPropagation(); if (!invEl.hidden) INV.close(); el.guide.hidden ? openBackup() : (el.guide.hidden = true); });
+  }
+  window.SEEDBORN_IDLE_BACKUP = BACKUP;
 
   /* ---------- the belt: potion, Ward, Fury ----------
      Owner 4 Dec: "the user can use potions or use mana, use power-ups so that the character would survive. Even if
@@ -14946,7 +15118,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     el.plog.hidden = !el.plog.hidden; PARTY.paintLog();
   });
   el.plog.addEventListener("click", () => { el.plog.hidden = true; });
-  function vibe(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (_) {} }
+  // F-22: no buzz with the sound off, or in the wallpaper
+  function vibe(ms) { if (WALL || (window.SOUND && SOUND.mode === "off")) return; try { navigator.vibrate && navigator.vibrate(ms); } catch (_) {} }
 
   /* ---------- duel: two party heroes, one arena, each with the weapon they carry ----------
      The owner's pick (4 Dec, L1 B): a hero's real gear decides a duel, so the loot it has earned matters.
@@ -15917,7 +16090,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     info() { const b = this.bridge(); if (!b) return null; try { return JSON.parse(b.info()); } catch (_) { return null; } },
     check(force) {
       const b = this.bridge(); if (!b) return;
-      const last = +localStorage.getItem(this.KEY) || 0;
+      let last = +localStorage.getItem(this.KEY) || 0;
+      if (last > Date.now()) last = 0;   // F-06: a clock set back must not stop the checks until it catches up
       if (!force && Date.now() - last < this.EVERY) return;   // the lock screen opens the game often: once in 6 h is plenty
       localStorage.setItem(this.KEY, String(Date.now()));
       this.st = "checking"; this.paint(); b.check();
@@ -16042,7 +16216,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   window.addEventListener("pagehide", save);
   setInterval(save, 15000);
 
-  window.SEEDBORN_IDLE = { state: S, nextStage, belt: BELT, heroMotion: () => heroM, rollLoot, power, drop, settleAway, weaponFrom, heroName, party: PARTY, duel: DUEL, trade: TRADE, stats: STATS, duelRun, duelOf, styleOf,
+  window.SEEDBORN_IDLE = { state: S, nextStage, belt: BELT, heroMotion: () => heroM, rollLoot, power, drop, save, settleAway, weaponFrom, heroName, party: PARTY, duel: DUEL, trade: TRADE, stats: STATS, duelRun, duelOf, styleOf,
     // 🎒 (0.12.0): `inv` is the trading hook set for IDLE-LINK; the rest are for tests and the console.
     inv: INV.api, bag: INV, itemOf, cleanRec, jewelOf, weaponOf, rollParts, onKills, gearBonus, wpnRec,
     sets: { SETS, SET_P, setFor, setBonus, setOwned, maybeSet, beams: () => FX.loot },
@@ -16053,6 +16227,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   settleAway();
   ART.setStage(stageAt(S.stage));
   if (WALL) root.classList.add("wall");
+  else if (NOAPP) root.classList.add("noapp");   // F-27: a browser (the iPhone/iPad web version) hides the app-only lock-screen parts
   else if (S.party) PARTY.start(); else PARTY.paint();
   LOCK.paint();
   if (!WALL) setTimeout(LOCK.firstAsk, 8000);
@@ -16405,12 +16580,19 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
 
    Owner, 5 Dec 2026: "make a lean release. only make the boss fight work. then i'll guide along the way", and the
    pick "1 boss, sideways, basic": ONE boss with red-zone telegraphs, a move stick + Attack + Dodge, the phone turned
-   sideways through LockBridge.setOrientation, a win/lose card and a gold reward. Not yet: the other bosses, haptics,
-   hit-stop, new sounds, intro banner, loot. The full design is docs/prompts/2026-12-05-audit-and-boss/boss-arena-spec.md.
+   sideways through LockBridge.setOrientation, a win/lose card and a gold reward. The full design is
+   docs/prompts/2026-12-05-audit-and-boss/boss-arena-spec.md; owner, 5 Dec: "focus on S grade 10/10 boss fights".
+   S-grade chunk 6 (spec 2): hit-stop, directional shake, hit-flash, the damage-number styles, the boss sounds in
+   sound.js, native haptics and the intro banner. IDLE-S 2 (owner: "Auto-attack + 4"): the hero fires on their own,
+   the right thumb has Dash / Ward / Fury / Potion, a dash in a red zone's last 0.25 s is a Perfect Dash, and a loss
+   stays sideways with a one-tap retry. IDLE-S 3: the five stage bosses, one per stage (BOSSES, MOVES). IDLE-S 4
+   (owner: "scale to the hero, boss-only tiers, gold plus a guaranteed Legendary"): the 👑 Boss card, Normal and
+   Torment I-X, the rotate prompt in a browser, the first clear's reward, and window.BOSS for IDLE-LINK.
 
    It is its own overlay with its own canvas and loop, so it never touches Seedborn's engine or the idle run under it
    (the idle hero keeps playing underneath, and a Party stays connected). The only things it changes are VAULT.gold,
-   on a win, and the screen orientation. Loaded after idle.js, inside its own IIFE: no globals but window.SEEDBORN_BOSS. */
+   on a win (and, from IDLE-S 4, the save's tier, maxTier and bossCleared, and one item on a first clear), and the
+   screen orientation. Loaded after idle.js, inside its own IIFE: globals window.SEEDBORN_BOSS and window.BOSS. */
 (() => {
   "use strict";
   if (location.hash === "#wallpaper") return;   // a wallpaper cannot be tapped
@@ -16419,15 +16601,104 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
 
   const W = 960, H = 540;              // the arena, in world units; scaled to fit the screen
   const HERO_R = 16, BOSS_R = 46;
-  const HERO_TOP = 84, BOSS_TOP = 170;   // highest each may stand: the sprites rise above their points, and the bars are up there
-  const BOSS_NAME = "Bone Warden";
+  const HERO_TOP = 84, BOSS_TOP = 170;
+  const INTRO = 0.8;                     // the boss intro: banner, zoom-out and a grace with no damage (spec 2.4)   // highest each may stand: the sprites rise above their points, and the bars are up there
+  /* The five stage bosses (spec 3.3), one per stage of the idle run. Each has a signature move, a second move and a
+     phase 2 below half HP; `moves` are [name, weight]. Each is its own KayKit skeleton
+     (`art`: sheet and size), in the stage's own tint, with its own aura colour. `tip` is the retry card's one line. */
+  const BOSSES = [
+    { id: "crypt", name: "Bone Warden", r: 46, art: ["warrior", 4.7], aura: "#ff4d5e", moves: [["boneRing", 0.4], ["slam", 0.35], ["charge", 0.25]],
+      sig: "Bone Ring", tip: "Dash out of the Bone Ring in its last 0.25 s for a ✨ Perfect Dash counter." },
+    { id: "graveyard", name: "Wraith Stalker", r: 42, art: ["skrogue", 5.0], aura: "#7dffb0", fade: 0.85, moves: [["blink", 0.55], ["soulBolts", 0.45]],
+      sig: "Blink Slash", tip: "Watch the red cone behind you after the blink: dash sideways, not backward." },
+    { id: "meadhall", name: "Jarl Skald", r: 52, art: ["warrior", 5.1], aura: "#ffb347", moves: [["whirl", 0.5], ["bullCharge", 0.5]],
+      sig: "Berserker Whirlwind", tip: "Save Dash for Bull Charge lanes, and kite the Whirlwind around the arena's edges." },
+    { id: "hollow", name: "Cinder Jack", r: 46, art: ["minion", 5.0], aura: "#ff7a2e", moves: [["bombs", 0.55], ["nova", 0.45]],
+      sig: "Bouncing Ember Bombs", tip: "Stand between overlapping circles and Dash as the inner ring fills." },
+    { id: "frost", name: "Rime Sovereign", r: 48, art: ["skmage", 4.9], aura: "#9fd8ff", moves: [["blizzard", 0.55], ["spires", 0.45]],
+      sig: "Blizzard Cone", tip: "Pop Ward before the frost chill stacks, and dash across the cone, not along it." },
+  ];
+  const bossOf = id => BOSSES.find(b => b.id === id) || BOSSES[0];
+  // Tiers (owner: "boss-only tiers"): Normal, then Torment I-X. Each tier only changes the boss: +8% HP, +12% damage,
+  // telegraphs 3% quicker (at most 30%), +25% gold. A first clear of a stage at your highest tier unlocks the next.
+  const TIERS = ["Normal", ...["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"].map(r => "Torment " + r)];
+  const MAX_TIER = TIERS.length - 1;
+  const S = () => IDLE.state;
+  const tierOk = t => Math.max(0, Math.min(S().maxTier | 0, MAX_TIER, t | 0));
+  const clearKey = (id, tier) => `${id}:${tier}`;
   const best = () => Math.max(1, IDLE.state.best | 0);
   // the worn weapon's power, so gear matters (owner's brief); falls back to the best floor if it cannot be read
   const gear = () => { try { const w = IDLE.weaponFrom(IDLE.state.seed, IDLE.state.src); const p = w && IDLE.power(w); return p > 0 ? p : 0; } catch (_) { return 0; } };
   const fmt = n => Math.round(n).toLocaleString();
   const bridge = () => window.LockBridge && typeof window.LockBridge.setOrientation === "function" ? window.LockBridge : null;
   const orient = m => { try { const b = bridge(); if (b) b.setOrientation(m); } catch (_) {} };
-  const sfx = n => { try { if (window.SOUND && SOUND.fx) SOUND.fx(n); } catch (_) {} };
+  const vibe = ms => { try { IDLE.hooks.vibe(ms); } catch (_) {} };   // muted with the sound (F-22)
+  const sfx = (n, a) => { try { if (window.SOUND && SOUND.fx) SOUND.fx(n, a); } catch (_) {} };
+  // Native haptics through LockBridge.haptic (chunk 1); a browser falls back to navigator.vibrate. Quiet with the sound (F-22).
+  const BUZZ = { tick: 15, dash: 25, slam: 70, drop: [20, 40, 35], invite: [40, 60, 40] };
+  const haptic = kind => {
+    if (window.SOUND && SOUND.mode === "off") return;
+    try { const b = window.LockBridge; if (b && typeof b.haptic === "function") { b.haptic(kind); return; } } catch (_) {}
+    vibe(BUZZ[kind] || 15);
+  };
+  const STAGE_NAME = { crypt: "The Crypt Halls", graveyard: "Whispering Graveyard", meadhall: "The Mead Hall", hollow: "Pumpkin Hollow", frost: "The Frost Vault" };
+
+  /* ---------- S-grade feel (boss-arena-spec 2.1): hit-stop, directional shake ----------
+     A hit-stop freezes the fight (and the sprites' animation) for a few frames while still drawing, so an impact
+     lands; it is capped at 80 ms and at one every 180 ms so a burst of crits cannot stutter. The shake moves the
+     arena along the blow's direction, never more than 10 px, and a weaker shake never cuts a stronger one short. */
+  const JUICE = {
+    stop: 0, lastStop: -1e9, mag: 0, dur: 0, t: 0, dx: 0, dy: 0, ox: 0, oy: 0,
+    hitStop(ms) {
+      const now = performance.now();
+      if (now - this.lastStop < 180) return false;
+      this.lastStop = now; this.stop = Math.min(80, Math.max(this.stop, ms));
+      return true;
+    },
+    shake(mag, ms, dx, dy) {
+      const left = this.dur > 0 ? this.mag * Math.max(0, 1 - this.t / this.dur) : 0;
+      if (mag < left) return;
+      const d = Math.hypot(dx || 0, dy || 0);
+      this.mag = Math.min(10, mag); this.dur = ms / 1000; this.t = 0;
+      this.dx = d ? dx / d : 0; this.dy = d ? dy / d : 0;
+    },
+    tick(dt) {
+      this.t += dt;
+      const k = this.dur > 0 ? Math.max(0, 1 - this.t / this.dur) : 0, m = this.mag * k;
+      if (m <= 0) { this.ox = this.oy = 0; return; }
+      const w = Math.cos(this.t * 58);   // a quick back-and-forth along the blow, with a little noise across it
+      const r = () => (Math.random() * 2 - 1) * m * 0.35;
+      const clamp = v => Math.max(-10, Math.min(10, v));
+      if (this.dx || this.dy) { this.ox = clamp(this.dx * m * w + r()); this.oy = clamp(this.dy * m * w + r()); }
+      else { this.ox = clamp((Math.random() * 2 - 1) * m); this.oy = clamp((Math.random() * 2 - 1) * m); }
+    },
+    reset() { this.stop = 0; this.lastStop = -1e9; this.mag = this.dur = this.t = this.ox = this.oy = 0; },
+  };
+
+  /* ---------- damage numbers (spec 2.2): a fixed ring of 36, so a long fight makes no garbage ----------
+     Sizes are screen pixels, whatever the arena's scale: plain hits small and white, crits big gold with a pop,
+     a hit on the hero crimson and shaking, and callouts (PERFECT!, ENRAGE!) cyan or amber. */
+  const NUM_STYLE = [
+    { px: 13, w: 600, c: "#F4F4F6", life: 0.55, rise: 38 },
+    { px: 20, w: 800, c: "#FFD166", life: 0.75, rise: 44, stroke: "#1A1208", pop: true },
+    { px: 18, w: 800, c: "#FF4D5E", life: 0.7, rise: 34, stroke: "#1a0608", jitter: true },
+    { px: 17, w: 800, c: "#5CE1E6", life: 0.9, rise: 52, stroke: "#04181a", pop: true },
+    { px: 17, w: 800, c: "#FF9F1C", life: 0.9, rise: 52, stroke: "#1a0e02", pop: true },
+    { px: 18, w: 800, c: "#6FE07A", life: 0.9, rise: 46, stroke: "#06180a", pop: true },
+  ];
+  const NUM = { HIT: 0, CRIT: 1, HURT: 2, CYAN: 3, AMBER: 4, HEAL: 5 };
+  const NUMS = Array.from({ length: 36 }, () => ({ on: false, x: 0, y: 0, s: "", k: 0, t: 0, j: 0 }));
+  let numAt = 0;
+  function num(x, y, s, k) {
+    if (k >= NUM.CYAN) {   // callouts stack above one another instead of printing over each other ("SFURY!")
+      let up = 0;
+      for (const o of NUMS) if (o.on && o.k >= NUM.CYAN && o.t < 0.45 && Math.abs(o.x - x) < 120) up++;
+      y -= up * 26;
+    }
+    const n = NUMS[numAt]; numAt = (numAt + 1) % NUMS.length;
+    n.on = true; n.x = x; n.y = y; n.s = s; n.k = k; n.t = 0; n.j = Math.random() < 0.5 ? -1 : 1;
+  }
+  function tickNums(dt) { for (const n of NUMS) if (n.on && (n.t += dt) >= NUM_STYLE[n.k].life) n.on = false; }
 
   /* ---------- DOM ---------- */
   const css = document.createElement("style");
@@ -16436,12 +16707,20 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   background: #2a1430e6; border: 2px solid #e8b13a; border-radius: 22px; padding: 9px 12px; box-shadow: 0 2px 10px #0008; }
 .bx { position: fixed; inset: 0; z-index: 50; background: #0b0910; touch-action: none; user-select: none; -webkit-user-select: none; }
 .bx canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.bx-btn { position: absolute; border-radius: 50%; border: 2px solid #fff6; color: #fff; font: 700 15px/1 system-ui, sans-serif;
-  display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 3px; touch-action: none; }
-.bx-atk { width: 92px; height: 92px; right: 22px; bottom: 24px; background: #b2303ccc; }
-.bx-dge { width: 70px; height: 70px; right: 128px; bottom: 18px; background: #2f6fb0cc; }
-.bx-dge.cd { opacity: .45; }
-.bx-btn small { font-size: 10px; font-weight: 600; opacity: .85; }
+.bx-acts { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom));
+  width: 214px; height: 196px; pointer-events: none; }
+.bx-act { position: absolute; width: 60px; height: 60px; border-radius: 50%; border: 2px solid #fff7; color: #fff;
+  font: 700 23px/1 system-ui, sans-serif; display: flex; align-items: center; justify-content: center; touch-action: none;
+  pointer-events: auto; background: var(--bg); overflow: hidden; box-shadow: 0 2px 8px #0009; }
+.bx-act::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(#000b calc(var(--cd, 0) * 360deg), transparent 0); }
+.bx-act b { position: absolute; bottom: 5px; font-size: 8.5px; letter-spacing: .06em; z-index: 1; opacity: .9; }
+.bx-act i { position: absolute; z-index: 2; font: 800 17px/1 system-ui, sans-serif; font-style: normal; text-shadow: 0 1px 3px #000; }
+.bx-act.on { border-color: #fff; box-shadow: 0 0 0 3px var(--glow), 0 0 16px var(--glow); }
+.bx-dash { width: 82px; height: 82px; right: 0; bottom: 0; --bg: #2f6fb0d9; --glow: #5ce1e6; font-size: 28px; }
+.bx-ward { right: 96px; bottom: 4px; --bg: #23797bd9; --glow: #5ce1e6; }
+.bx-fury { right: 80px; bottom: 76px; --bg: #b2303cd9; --glow: #ff9f1c; }
+.bx-pot { right: 10px; bottom: 98px; --bg: #3c9a4cd9; --glow: #6fe07a; }
 .bx-x { position: absolute; top: 8px; right: 10px; background: #0008; color: #fff; border: 1px solid #fff5; border-radius: 16px;
   padding: 6px 11px; font: 600 13px/1 system-ui, sans-serif; }
 .bx-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #120f1e; border: 2px solid #e8b13a;
@@ -16450,24 +16729,54 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
 .bx-card.lose h2 { color: #ff6b78; }
 .bx-card button { margin: 10px 5px 0; padding: 9px 14px; border-radius: 10px; border: 0; font: 700 14px/1 system-ui, sans-serif; }
 .bx-card .go { background: #e8b13a; color: #1a1208; } .bx-card .back { background: #3a3550; color: #fff; }
-.bx-rot { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); color: #ffe9a8; font: 13px system-ui, sans-serif;
-  background: #0009; padding: 5px 10px; border-radius: 10px; pointer-events: none; }`;
+.bx-card .go { font-size: 16px; padding: 12px 18px; }
+.bx-stats { display: flex; gap: 12px; justify-content: center; font-size: 13px; opacity: .9; margin: 2px 0 8px; flex-wrap: wrap; }
+.bx-tip { font-size: 13.5px; color: #ffe9a8; background: #2a1f0c; border-radius: 8px; padding: 7px 10px; max-width: 360px; margin: 0 auto; }
+.bx-rot { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px; background: #0b0910f2; color: #ffe9a8; font: 600 18px/1.3 system-ui, sans-serif; text-align: center; padding: 20px; }
+.bx-rot[hidden] { display: none; }
+.bx-rot b { font-size: 64px; animation: bxTurn 1.6s ease-in-out infinite; }
+@keyframes bxTurn { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+.bx-rot button { background: none; border: 1px solid #fff5; color: #fffc; border-radius: 10px; padding: 8px 14px; font: 13px system-ui, sans-serif; }
+.bx-gate { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 40; width: min(340px, 90vw);
+  background: #120f1ef7; border: 2px solid #e8b13a; border-radius: 16px; padding: 16px 16px 14px; color: #fff;
+  font: 14px/1.4 system-ui, sans-serif; text-align: center; box-shadow: 0 8px 30px #000c; }
+.bx-gate[hidden] { display: none; }
+.bx-gate h2 { margin: 2px 0 0; font-size: 22px; color: #ffd166; }
+.bx-gate .st { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; opacity: .75; }
+.bx-gate .sig { margin: 8px 0; font-size: 13px; opacity: .9; }
+.bx-gate .tier { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 10px 0 6px; }
+.bx-gate .tier b { min-width: 120px; font-size: 17px; }
+.bx-gate .tier button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid #fff5; background: #2a2440; color: #fff; font: 700 18px system-ui; }
+.bx-gate .tier button:disabled { opacity: .3; }
+.bx-gate .rw { font-size: 13px; color: #ffe9a8; background: #2a1f0c; border-radius: 8px; padding: 6px 8px; margin: 6px 0 10px; }
+.bx-gate .rw.done { color: #9fe0a8; background: #12261a; }
+.bx-gate .go { display: block; width: 100%; padding: 13px; border-radius: 12px; border: 0; background: #e8b13a; color: #1a1208; font: 800 17px system-ui, sans-serif; }
+.bx-gate .pty { display: block; width: 100%; margin-top: 8px; padding: 9px; border-radius: 10px; border: 1px dashed #fff4; background: none; color: #fff8; font: 600 13px system-ui, sans-serif; }
+.bx-gate .x { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid #fff4; background: #0008; color: #fff; }
+.bx-card .first { margin: 8px 0 2px; padding: 8px 10px; border-radius: 10px; background: linear-gradient(90deg, #3a2608, #5a3a0c); color: #ffe9a8; font-weight: 700; }`;
   document.head.appendChild(css);
 
   const open = document.createElement("button");
-  open.className = "bx-open"; open.textContent = "👹 Boss"; open.setAttribute("aria-label", "Fight the boss");
+  open.className = "bx-open"; open.textContent = "👑 Boss"; open.setAttribute("aria-label", "Fight the boss");
   document.body.appendChild(open);
 
   const root = document.createElement("div");
   root.className = "bx"; root.hidden = true;
   root.innerHTML = `<canvas></canvas><button class="bx-x" aria-label="Leave the fight">✕ Leave</button>
-    <div class="bx-btn bx-dge" role="button" aria-label="Dodge">💨<small>DODGE</small></div>
-    <div class="bx-btn bx-atk" role="button" aria-label="Attack">⚔️<small>ATTACK</small></div>
-    <div class="bx-rot" hidden>Turn your phone sideways</div><div class="bx-card" hidden></div>`;
+    <div class="bx-acts">
+      <div class="bx-act bx-pot" data-k="pot" role="button" aria-label="Potion (3)">🧪<b>POTION</b><i></i></div>
+      <div class="bx-act bx-fury" data-k="fury" role="button" aria-label="Fury (2)">🔥<b>FURY</b><i></i></div>
+      <div class="bx-act bx-ward" data-k="ward" role="button" aria-label="Ward (1)">🛡️<b>WARD</b><i></i></div>
+      <div class="bx-act bx-dash" data-k="dash" role="button" aria-label="Dash (Space)">💨<b>DASH</b><i></i></div>
+    </div>
+    <div class="bx-rot" hidden><b>📱</b><div>🔄 Rotate phone to Landscape</div><button class="bx-rot-go">Play in portrait anyway</button></div>
+    <div class="bx-card" hidden></div>`;
   document.body.appendChild(root);
   const cv = root.querySelector("canvas"), g = cv.getContext("2d");
   const card = root.querySelector(".bx-card"), rot = root.querySelector(".bx-rot");
-  const dgeBtn = root.querySelector(".bx-dge"), atkBtn = root.querySelector(".bx-atk");
+  const actBtn = {};
+  for (const el of root.querySelectorAll(".bx-act")) actBtn[el.dataset.k] = { el, n: el.querySelector("i") };
 
   /* ---------- fight state ---------- */
   let F = null, raf = 0, last = 0, scale = 1, ox = 0, oy = 0, vig = null, heroM = null;
@@ -16476,60 +16785,187 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   const A = () => window.ART || null;
   const BOSS_TYPE = { id: "boss" };
   const HERO_ID = () => (A() ? A().heroOf(IDLE.state.seed) : "knight");
-  const input = { mx: 0, my: 0, atk: false, stick: null, keys: new Set() };
+  const input = { mx: 0, my: 0, stick: null, keys: new Set() };
 
-  function newFight() {
+  /* ---------- the four buttons (spec 3.2; owner, 5 Dec: "Auto-attack + 4") ----------
+     The hero fires on their own, so the right thumb only survives: Dash (i-frames), Ward (half damage), Fury
+     (faster, critting attacks) and Potion (a heal). Cooldowns in seconds; keys Space / 1 / 2 / 3. */
+  const SKILL = {
+    dash: { cd: 2.2, key: " " },
+    ward: { cd: 10, key: "1", lasts: 3.0 },
+    fury: { cd: 14, key: "2", lasts: 4.5 },
+    pot:  { cd: 12, key: "3", heal: 0.45 },
+  };
+  const KEY_SKILL = Object.fromEntries(Object.entries(SKILL).map(([k, v]) => [v.key, k]));
+  const PERFECT_WINDOW = 0.25, PERFECT_BUFF = 2.0;   // a dash in a red zone's last 0.25 s: +25% damage for 2 s
+
+  function newFight(stageIdx, tier) {
     const b = best(), pw = gear();
+    const def = BOSSES[stageIdx] || bossOf((A() && A().stageId()) || "crypt");
+    tier = tierOk(tier === undefined ? S().tier : tier);
     F = {
+      def, later: [], foes: [], fires: [],
       t: 0, over: false,
-      hero: { x: 200, y: H / 2, hp: 100, max: 100, fx: 1, fy: 0, dodge: 0, dodgeCd: 0, iframe: 0, atkCd: 0, hurt: 0 },
-      boss: { x: 720, y: H / 2 + 20, hp: 0, max: 0, act: 1.6, mode: "walk", vx: 0, vy: 0, dash: 0, hurt: 0 },
-      dmg: 9 + 1.2 * b + 0.02 * pw,       // a hero hit grows with the best floor and the weapon; the boss's HP follows it
-      gold: Math.round(150 + 30 * b + 0.1 * pw),  // so the fight stays ~45 s, and better gear pays more
-      zones: [], shots: [], nums: [], hits: 0,
+      hero: { x: 200, y: H / 2, hp: 100, max: 100, fx: 1, fy: 0, dodge: 0, iframe: 0, atkCd: 0, hurt: 0, root: 0, chill: 0,
+              cd: { dash: 0, ward: 0, fury: 0, pot: 0 }, ward: 0, fury: 0, buff: 0, heal: 0 },
+      boss: { x: 720, y: H / 2 + 20, hp: 0, max: 0, act: 1.6, mode: "walk", vx: 0, vy: 0, dash: 0, hurt: 0, hidden: 0, spin: 0, trail: false, trailT: 0, art: def.art },
+      tier, hurtMul: 1 + 0.12 * tier, tele: Math.max(0.7, 1 - 0.03 * tier),
+      dmg: 9 + 1.2 * b + 0.02 * pw,       // a hero hit grows with the best floor and the weapon
+      gold: Math.round((150 + 30 * b + 0.1 * pw) * (1 + 0.25 * tier)),   // better gear and higher tiers pay more
+      zones: [], shots: [], hits: 0, crits: 0, enraged: false, perfects: 0, taken: 0,
+      stage: def.id,
     };
-    F.boss.max = F.boss.hp = Math.round(F.dmg * 3.2 * 45);   // ~45 s of steady attacks at 3.2 hits a second
+    F.boss.act = Math.max(F.boss.act, INTRO + 0.4);   // the intro's grace: no attack while the banner is up
+    // Scaled to the hero (owner's pick): ~45 s of steady hits at 3.2 a second without gear; the weapon's share of the
+    // damage can shorten that to 30 s at most, never to nothing. Each Torment tier adds 8% on top.
+    const base = 9 + 1.2 * b;
+    F.boss.max = F.boss.hp = Math.round(3.2 * Math.max(45 * base, 30 * F.dmg) * (1 + 0.08 * tier));
   }
 
-  /* ---------- boss attacks: each is a red zone that fills, then strikes ---------- */
+  /* ---------- boss attacks: red zones that fill, then strike; bolts; burning floor ----------
+     Everything delayed runs on the fight's own clock (F.later), never setTimeout, so a hit-stop delays it too and a
+     test can run a fight faster than real time. */
   const speedUp = () => F.boss.hp < F.boss.max / 2 ? 0.75 : 1;   // phase 2 (half HP): telegraphs 25% faster
-  function zone(z) { z.t = 0; z.dur *= speedUp(); F.zones.push(z); }
+  const p2 = () => F.boss.hp < F.boss.max / 2;
+  function zone(z) { z.t = 0; z.dur *= speedUp() * F.tele; F.zones.push(z); sfx("telegraph"); return z; }
+  const later = (d, fn) => F.later.push({ at: F.t + d * speedUp() * F.tele, fn });
+  const cast = secs => { F.boss.mode = "cast"; F.boss.act = secs; };
+  const aim = () => { const B = F.boss, h = F.hero, dx = h.x - B.x, dy = h.y - B.y, d = Math.hypot(dx, dy) || 1; return { ux: dx / d, uy: dy / d, d, a: Math.atan2(dy, dx) }; };
+  const clampX = x => Math.max(60, Math.min(W - 60, x)), clampY = y => Math.max(BOSS_TOP, Math.min(H - 40, y));
+  function bolt(x, y, a, o) {
+    o = o || {};
+    F.foes.push({ x, y, vx: Math.cos(a) * (o.v || 260), vy: Math.sin(a) * (o.v || 260), r: o.r || 11, dmg: o.dmg || 12, c: o.c || "#b28cff", life: 3.2 });
+  }
+  function lane(len, w, dmg, extra) {
+    const B = F.boss, { ux, uy } = aim();
+    return zone(Object.assign({ k: "lane", x: B.x, y: B.y, ux, uy, len, w, dur: 0.95, dmg, charge: true }, extra || {}));
+  }
+  const MOVES = {
+    // Bone Warden: Bone Ring cages whoever is inside when it closes; Slam Ring; the old charge
+    boneRing() { const h = F.hero; zone({ k: "circle", x: h.x, y: h.y, r: 105, dur: 1.25, dmg: 16, cage: true }); cast(1.6); },
+    slam() {
+      const B = F.boss; zone({ k: "circle", x: B.x, y: B.y, r: 150, dur: 1.1, dmg: 24 });
+      if (p2()) later(0.55, () => zone({ k: "circle", x: F.boss.x, y: F.boss.y, r: 170, dur: 1.0, dmg: 24 }));   // double slam
+      cast(p2() ? 2.1 : 1.5);
+    },
+    charge() { const { d } = aim(); lane(Math.min(560, d + 140), 92, 30); cast(1.0 * speedUp() + 0.6); },
+    // Wraith Stalker: vanishes, comes back behind the hero and cleaves a cone through them; Soul Bolts
+    blink() {
+      const B = F.boss, n = p2() ? 2 : 1;
+      for (let i = 0; i < n; i++) later(i * 1.35, () => {
+        B.hidden = 0.4; sfx("dash");
+        later(0.4, () => {
+          const h = F.hero;
+          B.x = clampX(h.x - h.fx * 130); B.y = clampY(h.y - h.fy * 130 + 20); B.hidden = 0;
+          const { a } = aim();
+          zone({ k: "cone", x: B.x, y: B.y, a, spread: 1.22, len: 280, dur: 0.75, dmg: 26 });
+        });
+      });
+      cast(0.4 + n * 1.35);
+    },
+    soulBolts() {
+      const B = F.boss, n = p2() ? 5 : 3, { a } = aim();
+      cast(1.2);
+      later(0.45, () => { for (let i = 0; i < n; i++) bolt(B.x, B.y - 20, a + (i - (n - 1) / 2) * 0.28, { v: 300, dmg: 12, c: "#9dffc8" }); sfx("crit"); });
+    },
+    // Jarl Skald: Whirlwind chases the hero at 1.15x their speed for 2.5 s; Bull Charge runs the arena (fire trail in phase 2)
+    whirl() {
+      const B = F.boss; zone({ k: "circle", x: B.x, y: B.y, r: 80, dur: 0.6, dmg: 10 });
+      later(0.6, () => { B.spin = 2.5; sfx("roar"); });
+      cast(3.3);
+    },
+    bullCharge() { lane(900, 104, 32, { dur: 1.0, trail: p2() }); cast(1.0 * speedUp() + 0.8); },
+    // Cinder Jack: ember bombs in sequence around the hero; Bullet Nova
+    bombs() {
+      const n = p2() ? 5 : 3;
+      for (let i = 0; i < n; i++) later(i * 0.35, () => {   // the first lands on the hero, the rest scatter round them
+        const h = F.hero, j = i ? 1 : 0;
+        zone({ k: "circle", x: Math.max(40, Math.min(W - 40, h.x + j * (Math.random() - 0.5) * 120)), y: Math.max(HERO_TOP, Math.min(H - 30, h.y + j * (Math.random() - 0.5) * 90)), r: 70, dur: 1.0, dmg: 18, ember: true });
+      });
+      cast(0.8 + n * 0.35);
+    },
+    nova() {
+      const B = F.boss, n = p2() ? 12 : 8, a0 = Math.random() * Math.PI;
+      zone({ k: "circle", x: B.x, y: B.y, r: 64, dur: 0.55, dmg: 14 });
+      later(0.55, () => { for (let i = 0; i < n; i++) bolt(B.x, B.y - 10, a0 + i * Math.PI * 2 / n, { v: 230, dmg: 12, c: "#ff9a3c", r: 12 }); sfx("slam"); });
+      cast(1.4);
+    },
+    // Rime Sovereign: a sweeping 60-degree frost cone that chills; ice spires under the hero
+    blizzard() {
+      const B = F.boss, { a } = aim(), sw = Math.random() < 0.5 ? 0.45 : -0.45;
+      zone({ k: "cone", x: B.x, y: B.y, a: a - sw * 0.55, spread: 1.05, len: 340, dur: 1.15, dmg: 18, chill: true, spin: sw });
+      if (p2()) zone({ k: "cone", x: B.x, y: B.y, a: a + Math.PI + sw * 0.55, spread: 1.05, len: 340, dur: 1.15, dmg: 18, chill: true, spin: -sw });
+      cast(1.7);
+    },
+    spires() {
+      const n = p2() ? 3 : 2;
+      for (let i = 0; i < n; i++) later(i * 0.45, () => { const h = F.hero; zone({ k: "circle", x: h.x, y: h.y, r: 55, dur: 0.8, dmg: 20, ice: true }); });
+      cast(0.6 + n * 0.45);
+    },
+  };
   function pickAttack() {
-    const B = F.boss, h = F.hero, r = Math.random(), p2 = speedUp() < 1;
-    if (r < 0.34) {                    // Slam Ring: a circle around the boss
-      zone({ k: "circle", x: B.x, y: B.y, r: 150, dur: 1.1, dmg: 24 });
-      B.mode = "cast"; B.act = 1.5;
-    } else if (r < 0.67) {             // Bone Rain: circles dropped where the hero stands, one after another
-      const n = p2 ? 5 : 3;
-      for (let i = 0; i < n; i++) setTimeout(() => F && !F.over && zone({ k: "circle", x: F.hero.x, y: F.hero.y, r: 62, dur: 0.95, dmg: 18 }), i * 380);
-      B.mode = "cast"; B.act = 0.6 + n * 0.38;
-    } else {                           // Charge: a lane toward the hero, then the boss runs down it
-      const dx = h.x - B.x, dy = h.y - B.y, d = Math.hypot(dx, dy) || 1, len = Math.min(560, d + 140);
-      const ux = dx / d, uy = dy / d;
-      zone({ k: "lane", x: B.x, y: B.y, ux, uy, len, w: 92, dur: 0.95, dmg: 30, charge: true });
-      B.mode = "cast"; B.act = 1.0 * speedUp() + 0.6;
-    }
+    let r = Math.random() * F.def.moves.reduce((a, m) => a + m[1], 0);
+    for (const [name, w] of F.def.moves) { if ((r -= w) <= 0) { MOVES[name](); return; } }
+    MOVES[F.def.moves[0][0]]();
   }
 
+  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
   function inZone(z, x, y, pad) {
     if (z.k === "circle") return Math.hypot(x - z.x, y - z.y) < z.r + pad;
+    if (z.k === "cone") {
+      const d = Math.hypot(x - z.x, y - z.y);
+      return d < z.len + pad && (d < pad || Math.abs(wrap(Math.atan2(y - z.y, x - z.x) - z.a)) < z.spread / 2 + pad / Math.max(d, 1));
+    }
     const px = x - z.x, py = y - z.y, along = px * z.ux + py * z.uy, side = Math.abs(-px * z.uy + py * z.ux);
     return along > -pad && along < z.len + pad && side < z.w / 2 + pad;
   }
 
   function hurtHero(n) {
     const h = F.hero;
-    if (h.iframe > 0 || F.over) return;
-    h.hp = Math.max(0, h.hp - n); h.hurt = 0.25; h.iframe = 0.5;
-    F.nums.push({ x: h.x, y: h.y - 24, s: `-${n}`, c: "#ff4d5e", t: 0 });
-    try { navigator.vibrate && navigator.vibrate(40); } catch (_) {}
+    if (h.iframe > 0 || F.over || F.t < INTRO) return;
+    n = Math.round(n * F.hurtMul);                             // the tier's damage
+    if (h.ward > 0) n = Math.max(1, Math.round(n * 0.5));   // 🛡️ Ward: half damage
+    h.hp = Math.max(0, h.hp - n); F.taken += n; h.hurt = 0.25; h.iframe = 0.5;
+    num(h.x, h.y - 60, `-${n}`, NUM.HURT);
+    JUICE.shake(6, 160, h.x - F.boss.x, h.y - F.boss.y);
+    haptic(n >= 20 ? "slam" : "tick"); sfx("hurt");
     if (h.hp <= 0) end(false);
+  }
+
+  /* ---------- using a button ---------- */
+  function use(k) {
+    if (!F || F.over || !SKILL[k]) return false;
+    const h = F.hero;
+    if (h.cd[k] > 0) return false;
+    h.cd[k] = SKILL[k].cd;
+    if (k === "dash") {
+      // ✨ Perfect Dash (spec 3.3): dashing while standing in a red zone in its last 0.25 s
+      const z = F.zones.find(z => !z.hit && z.dur - z.t <= PERFECT_WINDOW && inZone(z, h.x, h.y, HERO_R * 0.6));
+      h.dodge = 0.22; h.iframe = Math.max(h.iframe, 0.35); h.root = 0;   // a dash also breaks out of a cage
+      sfx("dash");
+      if (z) {
+        F.perfects++; h.buff = PERFECT_BUFF;
+        h.cd.dash = 0.5; h.cd.ward = Math.max(0, h.cd.ward - 1.5); h.cd.fury = Math.max(0, h.cd.fury - 1.5);   // the refund
+        h.iframe = Math.max(h.iframe, z.dur - z.t + 0.12);   // safe through the strike it dodged
+        num(h.x, h.y - 96, "✨ PERFECT!", NUM.CYAN);
+        JUICE.hitStop(45); JUICE.shake(3, 90, h.fx, h.fy);
+        sfx("perfect"); haptic("dash");
+      }
+    } else if (k === "ward") {
+      h.ward = SKILL.ward.lasts; num(h.x, h.y - 96, "SHIELD!", NUM.CYAN); sfx("temper"); haptic("tick");
+    } else if (k === "fury") {
+      h.fury = SKILL.fury.lasts; num(h.x, h.y - 96, "FURY!", NUM.AMBER); sfx("streak", 12); haptic("tick");
+    } else if (k === "pot") {
+      const add = Math.min(h.max - h.hp, Math.round(h.max * SKILL.pot.heal));
+      h.hp += add; h.heal = 0.6; num(h.x, h.y - 96, `+${add}`, NUM.HEAL); sfx("gulp"); haptic("tick");
+    }
+    return true;
   }
 
   /* ---------- the step ---------- */
   function step(dt) {
     F.t += dt;
-    if (F.over) { for (const n of F.nums) n.t += dt; return; }   // time runs on for the fall and the numbers
+    if (F.over) return;   // time runs on for the fall
     const h = F.hero, B = F.boss;
 
     // hero movement: stick or keys; a dodge is a short fast dash with no damage taken
@@ -16541,36 +16977,55 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     if (k.has("s") || k.has("arrowdown")) my += 1;
     const m = Math.hypot(mx, my);
     if (m > 0.12) { const s = Math.min(1, m); mx /= m; my /= m; h.fx = mx; h.fy = my; mx *= s; my *= s; } else { mx = my = 0; }
-    h.dodgeCd = Math.max(0, h.dodgeCd - dt); h.iframe = Math.max(0, h.iframe - dt); h.hurt = Math.max(0, h.hurt - dt);
-    let sp = 230;
-    if (h.dodge > 0) { h.dodge -= dt; sp = 640; mx = h.fx; my = h.fy; }
+    h.iframe = Math.max(0, h.iframe - dt); h.hurt = Math.max(0, h.hurt - dt);
+    for (const k in h.cd) h.cd[k] = Math.max(0, h.cd[k] - dt);
+    h.ward = Math.max(0, h.ward - dt); h.fury = Math.max(0, h.fury - dt); h.buff = Math.max(0, h.buff - dt); h.heal = Math.max(0, h.heal - dt);
+    h.root = Math.max(0, h.root - dt); h.chill = Math.max(0, h.chill - dt);
+    let sp = h.root > 0 ? 0 : h.chill > 0 ? 230 * 0.65 : 230;   // caged: no walking; chilled: 35% slower
+    if (h.dodge > 0) { h.dodge -= dt; sp = 230 * 2.8; mx = h.fx; my = h.fy; }   // 💨 a 2.8x burst along the stick or facing
     h.x = Math.max(HERO_R, Math.min(W - HERO_R, h.x + mx * sp * dt));
     h.y = Math.max(HERO_TOP, Math.min(H - 16, h.y + my * sp * dt));   // the sprite stands above its point: keep its head on screen
 
-    // attack: a bolt at the boss while the button is held (or J / Enter)
+    // auto-attack: a bolt at the boss every 0.31 s once the intro is over (🔥 Fury: 45% faster)
     h.atkCd = Math.max(0, h.atkCd - dt);
-    if ((input.atk || k.has("j") || k.has("enter")) && h.atkCd <= 0) {
-      h.atkCd = 0.31;
+    if (h.atkCd <= 0 && F.t >= INTRO) {
+      h.atkCd = 0.31 / (h.fury > 0 ? 1.45 : 1);
       const dx = B.x - h.x, dy = B.y - h.y, d = Math.hypot(dx, dy) || 1;
       F.shots.push({ x: h.x, y: h.y, vx: dx / d * 720, vy: dy / d * 720, life: 0.9 });
     }
     for (const s of F.shots) {
       s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
-      if (s.life > 0 && Math.hypot(s.x - B.x, s.y - B.y) < BOSS_R) {
+      if (s.life > 0 && B.hidden <= 0 && Math.hypot(s.x - B.x, s.y - B.y) < F.def.r) {
         s.life = 0;
-        const crit = Math.random() < 0.15, n = Math.round(F.dmg * (crit ? 2 : 1) * (0.9 + Math.random() * 0.2));
-        B.hp = Math.max(0, B.hp - n); B.hurt = 0.12; F.hits++;
-        F.nums.push({ x: B.x + (Math.random() - 0.5) * 40, y: B.y - BOSS_R, s: crit ? `${n}!` : `${n}`, c: crit ? "#ffd166" : "#f4f4f6", t: 0, big: crit });
+        const crit = Math.random() < 0.15 + (F.hero.fury > 0 ? 0.30 : 0);
+        const n = Math.round(F.dmg * (crit ? 2 : 1) * (F.hero.buff > 0 ? 1.25 : 1) * (0.9 + Math.random() * 0.2));
+        const wasHigh = B.hp > B.max / 2;
+        B.hp = Math.max(0, B.hp - n); B.hurt = 0.07; F.hits++;   // a 70 ms white flash (spec 2.1)
+        num(B.x + (Math.random() - 0.5) * 50, B.y - F.def.r * 1.6, crit ? `${fmt(n)}!` : fmt(n), crit ? NUM.CRIT : NUM.HIT);
+        if (crit) { F.crits++; JUICE.hitStop(30); JUICE.shake(3, 90, s.vx, s.vy); sfx("crit"); } else sfx("hit");
         if (B.hp <= 0) { end(true); return; }
+        if (wasHigh && B.hp <= B.max / 2) {   // phase break: the boss enrages
+          F.enraged = true; JUICE.hitStop(60); JUICE.shake(8, 220);
+          num(B.x, B.y - F.def.r * 2.4, "ENRAGE!", NUM.AMBER); sfx("roar"); haptic("slam");
+        }
       }
     }
     F.shots = F.shots.filter(s => s.life > 0);
 
     // boss: walk toward the hero, then pick an attack; a charge follows its lane
-    B.hurt = Math.max(0, B.hurt - dt);
+    B.hurt = Math.max(0, B.hurt - dt); B.hidden = Math.max(0, B.hidden - dt);
+    for (let i = F.later.length - 1; i >= 0; i--) if (F.later[i].at <= F.t) { const f = F.later[i].fn; F.later.splice(i, 1); f(); if (F.over) return; }
     if (B.dash > 0) {
       B.dash -= dt; B.x += B.vx * dt; B.y += B.vy * dt;
-      B.x = Math.max(BOSS_R, Math.min(W - BOSS_R, B.x)); B.y = Math.max(BOSS_TOP, Math.min(H - 40, B.y));
+      B.x = Math.max(F.def.r, Math.min(W - F.def.r, B.x)); B.y = Math.max(BOSS_TOP, Math.min(H - 40, B.y));
+      if (B.trail && (B.trailT -= dt) <= 0) { B.trailT = 0.045; F.fires.push({ x: B.x, y: B.y + 10, r: 34, life: 3 }); }
+      if (B.dash <= 0) B.trail = false;
+    } else if (B.spin > 0) {   // Whirlwind: chase at 1.15x the hero's speed; touching it hurts
+      B.spin -= dt;
+      const { ux, uy, d } = aim();
+      if (d > 20) { B.x = clampX(B.x + ux * 265 * dt); B.y = clampY(B.y + uy * 265 * dt); }
+      if (d < 78) hurtHero(10);
+      if (B.spin <= 0) { B.mode = "walk"; B.act = 0.9 * speedUp(); }
     } else {
       B.act -= dt;
       if (B.mode === "walk") {
@@ -16582,21 +17037,39 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         else pickAttack();
       }
     }
-    if (Math.hypot(h.x - B.x, h.y - B.y) < BOSS_R + HERO_R) hurtHero(8);   // touching the boss hurts a little
+    if (B.hidden <= 0 && Math.hypot(h.x - B.x, h.y - B.y) < F.def.r + HERO_R) hurtHero(8);   // touching the boss hurts a little
+    if (F.over) return;
+
+    // the boss's bolts, and burning floor
+    for (const o of F.foes) {
+      o.x += o.vx * dt; o.y += o.vy * dt; o.life -= dt;
+      if (o.x < -20 || o.x > W + 20 || o.y < -20 || o.y > H + 20) o.life = 0;
+      if (o.life > 0 && Math.hypot(o.x - h.x, o.y - h.y) < o.r + HERO_R) { o.life = 0; hurtHero(o.dmg); if (F.over) return; }
+    }
+    F.foes = F.foes.filter(o => o.life > 0);
+    for (const f of F.fires) { f.life -= dt; if (Math.hypot(f.x - h.x, f.y - h.y) < f.r) hurtHero(6); }
+    F.fires = F.fires.filter(f => f.life > 0);
 
     // zones fill, then strike whoever is inside
     for (const z of F.zones) {
       z.t += dt;
+      if (!z.hit && z.spin) z.a += z.spin * dt;   // the blizzard sweeps while it fills
       if (!z.hit && z.t >= z.dur) {
         z.hit = true; z.fade = 0.25;
-        if (inZone(z, h.x, h.y, HERO_R * 0.6)) hurtHero(z.dmg);
-        if (z.charge) { B.vx = z.ux * z.len / 0.35; B.vy = z.uy * z.len / 0.35; B.dash = 0.35; }
+        const big = z.charge || z.k === "cone" || z.r >= 120;
+        if (big) { JUICE.shake(8, 220, h.x - z.x, h.y - z.y); sfx("slam"); } else JUICE.shake(4, 120);
+        const inside = inZone(z, h.x, h.y, HERO_R * 0.6), safe = h.iframe > 0;
+        if (inside) hurtHero(z.dmg);
+        if (inside && !safe && !F.over) {
+          if (z.cage) { h.root = 1.5; num(h.x, h.y - 96, "CAGED!", NUM.AMBER); haptic("slam"); }
+          if (z.chill) { h.chill = 2; num(h.x, h.y - 96, "CHILLED!", NUM.CYAN); }
+        }
+        if (F.over) return;
+        if (z.charge) { B.vx = z.ux * z.len / 0.35; B.vy = z.uy * z.len / 0.35; B.dash = 0.35; B.trail = !!z.trail; B.trailT = 0; }
       }
       if (z.hit) z.fade -= dt;
     }
     F.zones = F.zones.filter(z => !z.hit || z.fade > 0);
-    for (const n of F.nums) n.t += dt;
-    F.nums = F.nums.filter(n => n.t < 0.75);
   }
 
   /* ---------- drawing ---------- */
@@ -16604,14 +17077,17 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     const dpr = Math.min(2, window.devicePixelRatio || 1), cw = root.clientWidth, ch = root.clientHeight;
     cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
     scale = Math.min(cw / W, ch / H) * dpr; ox = (cv.width - W * scale) / 2; oy = (cv.height - H * scale) / 2;
-    rot.hidden = cw >= ch;
+    if (!pending) rot.hidden = true;
   }
   function draw() {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = "#0b0910"; g.fillRect(0, 0, cv.width, cv.height);
-    g.setTransform(scale, 0, 0, scale, ox, oy);
+    // the world: shaken (JUICE), and zoomed out from 1.06 to 1 over the intro (spec 2.4)
+    const zi = Math.min(1, F.t / INTRO), z = 1.06 - 0.06 * (1 - (1 - zi) * (1 - zi)), zs = scale * z;
+    const px = dpr() * 1;   // shake offsets are screen pixels
+    g.setTransform(zs, 0, 0, zs, ox - (z - 1) * W * scale / 2 + JUICE.ox * px, oy - (z - 1) * H * scale / 2 + JUICE.oy * px);
     // floor: the idle run's current stage picture (cover-fit), darkened at the edges; a plain floor until it loads
-    const im = A() && A().stageImage(A().stageId());
+    const im = A() && (A().stageImage(F.def.id) || A().stageImage(A().stageId()));
     if (im) {
       const k = Math.max(W / im.naturalWidth, H / im.naturalHeight);
       g.drawImage(im, (W - im.naturalWidth * k) / 2, (H - im.naturalHeight * k) / 2, im.naturalWidth * k, im.naturalHeight * k);
@@ -16633,7 +17109,18 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         g.fillStyle = z.hit ? "rgba(255,90,90,.55)" : "rgba(255,60,75,.22)";
         g.beginPath(); g.arc(z.x, z.y, z.r, 0, 7); g.fill();
         if (!z.hit) { g.fillStyle = "rgba(255,60,75,.3)"; g.beginPath(); g.arc(z.x, z.y, z.r * p, 0, 7); g.fill(); }
-        g.strokeStyle = "#ff4d5e"; g.lineWidth = 3; g.beginPath(); g.arc(z.x, z.y, z.r, 0, 7); g.stroke();
+        g.strokeStyle = z.ice ? "#9fd8ff" : z.ember ? "#ff9a3c" : "#ff4d5e"; g.lineWidth = z.cage ? 6 : 3; g.beginPath(); g.arc(z.x, z.y, z.r, 0, 7); g.stroke();
+        if (z.cage && !z.hit) {   // the Bone Ring: bone-white bars around the cage
+          g.strokeStyle = "#f4ead0"; g.lineWidth = 4;
+          for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + F.t * 0.6; g.beginPath(); g.moveTo(z.x + Math.cos(a) * z.r * 0.9, z.y + Math.sin(a) * z.r * 0.9); g.lineTo(z.x + Math.cos(a) * z.r * 1.08, z.y + Math.sin(a) * z.r * 1.08); g.stroke(); }
+        }
+      } else if (z.k === "cone") {
+        const fill = z.chill ? "rgba(120,190,255," : "rgba(255,60,75,";
+        g.fillStyle = z.hit ? fill + ".55)" : fill + ".22)";
+        g.beginPath(); g.moveTo(z.x, z.y); g.arc(z.x, z.y, z.len, z.a - z.spread / 2, z.a + z.spread / 2); g.closePath(); g.fill();
+        if (!z.hit) { g.fillStyle = fill + ".3)"; g.beginPath(); g.moveTo(z.x, z.y); g.arc(z.x, z.y, z.len * p, z.a - z.spread / 2, z.a + z.spread / 2); g.closePath(); g.fill(); }
+        g.strokeStyle = z.chill ? "#9fd8ff" : "#ff4d5e"; g.lineWidth = 3;
+        g.beginPath(); g.moveTo(z.x, z.y); g.arc(z.x, z.y, z.len, z.a - z.spread / 2, z.a + z.spread / 2); g.closePath(); g.stroke();
       } else {
         g.translate(z.x, z.y); g.rotate(Math.atan2(z.uy, z.ux));
         g.fillStyle = z.hit ? "rgba(255,90,90,.55)" : "rgba(255,60,75,.22)"; g.fillRect(0, -z.w / 2, z.len, z.w);
@@ -16644,23 +17131,59 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     }
 
     const B = F.boss, h = F.hero;
+    for (const f of F.fires) {                  // burning floor from Jarl's phase 2 charge
+      const a = Math.min(1, f.life / 0.6);
+      g.globalAlpha = 0.55 * a; g.fillStyle = "#ff7a2e"; g.beginPath(); g.arc(f.x, f.y, f.r, 0, 7); g.fill();
+      g.globalAlpha = 0.8 * a; g.fillStyle = "#ffd166"; g.beginPath(); g.arc(f.x, f.y, f.r * (0.45 + 0.1 * Math.sin(F.t * 18 + f.x)), 0, 7); g.fill();
+      g.globalAlpha = 1;
+    }
+    for (const o of F.foes) {                   // the boss's bolts: a glow and a bright core
+      g.globalAlpha = 0.35; g.fillStyle = o.c; g.beginPath(); g.arc(o.x, o.y, o.r * 1.8, 0, 7); g.fill();
+      g.globalAlpha = 1; g.beginPath(); g.arc(o.x, o.y, o.r, 0, 7); g.fill();
+      g.fillStyle = "#fff"; g.beginPath(); g.arc(o.x, o.y, o.r * 0.45, 0, 7); g.fill();
+    }
     for (const sh of F.shots) {                 // bolts with a short tail
       g.strokeStyle = "#9fe7ff88"; g.lineWidth = 4; g.beginPath(); g.moveTo(sh.x, sh.y); g.lineTo(sh.x - sh.vx * 0.025, sh.y - sh.vy * 0.025); g.stroke();
       g.fillStyle = "#e6fbff"; g.beginPath(); g.arc(sh.x, sh.y, 4.5, 0, 7); g.fill();
     }
     const drawBoss = () => {
       if (F.dead) { if (A() && A().death(g, F.dead, F.t - F.deadAt)) return; if (A()) return; }
-      B.r = BOSS_R; B.type = BOSS_TYPE; B.hit = B.hurt;
+      const R = F.def.r;
+      B.r = R; B.type = BOSS_TYPE; B.art = F.def.art; B.hit = B.hurt;
+      if (B.hidden > 0) {                       // the Wraith's blink: a wisp where it was
+        g.save(); g.globalAlpha = B.hidden / 0.4 * 0.5; g.fillStyle = F.def.aura;
+        g.beginPath(); g.ellipse(B.x, B.y, R * (1.6 - B.hidden), R * 0.5, 0, 0, 7); g.fill(); g.restore();
+        return;
+      }
       const toward = Math.atan2(h.y - B.y, h.x - B.x);
+      g.save(); g.globalAlpha = 0.28 + (F.enraged ? 0.18 * (1 + Math.sin(F.t * 8)) : 0); g.fillStyle = F.def.aura;   // its aura
+      g.beginPath(); g.ellipse(B.x, B.y + R * 0.7, R * 1.25, R * 0.5, 0, 0, 7); g.fill(); g.restore();
+      if (B.spin > 0) {                         // Whirlwind: blades of light around it
+        g.save(); g.strokeStyle = "#ffd166"; g.lineWidth = 4; g.globalAlpha = 0.8;
+        for (let i = 0; i < 3; i++) { const a = F.t * 14 + i * 2.1; g.beginPath(); g.arc(B.x, B.y, 72, a, a + 1.1); g.stroke(); }
+        g.restore();
+      }
       if (B.mode === "cast" && !F.over) {       // winding up: a pulsing ring at its feet
         g.save(); g.globalAlpha = 0.5 + 0.3 * Math.sin(F.t * 14); g.strokeStyle = "#ff4d5e"; g.lineWidth = 4;
-        g.beginPath(); g.ellipse(B.x, B.y + BOSS_R * 0.7, BOSS_R * 1.45, BOSS_R * 0.62, 0, 0, 7); g.stroke(); g.restore();
+        g.beginPath(); g.ellipse(B.x, B.y + R * 0.7, R * 1.45, R * 0.62, 0, 0, 7); g.stroke(); g.restore();
       }
-      if (A() && A().foe(g, B, F.t, toward)) return;
-      g.fillStyle = B.hurt > 0 ? "#fff" : "#6d4a8c"; g.beginPath(); g.arc(B.x, B.y, BOSS_R, 0, 7); g.fill();
+      g.save(); if (F.def.fade) g.globalAlpha = F.def.fade;
+      const drawn = A() && A().foe(g, B, F.t, toward);
+      g.restore();
+      if (drawn) return;
+      g.fillStyle = B.hurt > 0 ? "#fff" : "#6d4a8c"; g.beginPath(); g.arc(B.x, B.y, R, 0, 7); g.fill();
     };
     const drawHero = () => {
       g.save();
+      // the buttons' effects, at the hero's feet: Ward a cyan ring, Fury an ember glow, Perfect a gold glow, a heal green
+      const ring = (c, r, a, w) => { g.globalAlpha = a; g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.ellipse(h.x, h.y + 4, r, r * 0.42, 0, 0, 7); g.stroke(); };
+      if (h.ward > 0) { ring("#5ce1e6", 34 + 2 * Math.sin(F.t * 9), 0.85, 4); ring("#5ce1e6", 44, 0.3, 8); }
+      if (h.fury > 0) ring("#ff9f1c", 30 + 4 * Math.sin(F.t * 20), 0.7, 5);
+      if (h.buff > 0) ring("#ffd166", 40 + 6 * (1 - h.buff / PERFECT_BUFF), Math.min(1, h.buff) * 0.8, 3);
+      if (h.heal > 0) ring("#6fe07a", 26 + 40 * (1 - h.heal / 0.6), h.heal / 0.6, 5);
+      if (h.root > 0) { ring("#f4ead0", 30, 0.95, 6); ring("#f4ead0", 22, 0.6, 3); }
+      if (h.chill > 0) ring("#9fd8ff", 28 + 2 * Math.sin(F.t * 6), 0.8, 4);
+      g.globalAlpha = 1;
       g.globalAlpha = h.iframe > 0 && h.dodge <= 0 ? 0.55 + 0.45 * Math.sin(F.t * 40) : 1;
       if (h.dodge > 0) { g.globalAlpha = 0.35; g.fillStyle = "#5ce1e6"; g.beginPath(); g.ellipse(h.x - h.fx * 22, h.y + 10, 18, 7, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
       if (h.hurt > 0) g.filter = "sepia(1) saturate(6) hue-rotate(-50deg)";
@@ -16672,96 +17195,218 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     };
     if (B.y < h.y) { drawBoss(); drawHero(); } else { drawHero(); drawBoss(); }   // the lower one is in front
 
-    // floating numbers
-    g.textAlign = "center";
-    for (const n of F.nums) {
-      g.globalAlpha = 1 - n.t / 0.75; g.fillStyle = n.c; g.font = `700 ${n.big ? 22 : 15}px system-ui, sans-serif`;
-      g.fillText(n.s, n.x, n.y - n.t * 40);
+    // the first clear's piñata: coins burst out of the boss and fall
+    if (F.coins) for (const c of F.coins) {
+      const a = F.t - c.t0; if (a < 0 || a > 1.6) continue;
+      const x = c.x + c.vx * a, y = c.y + c.vy * a + 380 * a * a;
+      g.globalAlpha = Math.min(1, (1.6 - a) / 0.4);
+      g.fillStyle = "#ffd166"; g.beginPath(); g.ellipse(x, y, 7 * Math.abs(Math.cos(a * 9 + c.s)) + 1.5, 7, 0, 0, 7); g.fill();
+      g.strokeStyle = "#a8741a"; g.lineWidth = 1.5; g.stroke();
+    }
+    g.globalAlpha = 1;
+    // floating numbers, sized in screen pixels
+    g.textAlign = "center"; g.lineJoin = "round";
+    const unit = dpr() / zs;
+    for (const n of NUMS) {
+      if (!n.on) continue;
+      const st = NUM_STYLE[n.k], p = n.t / st.life;
+      const pop = st.pop && p < 0.15 ? 1.25 - p / 0.15 * 0.25 : 1;
+      g.globalAlpha = p < 0.65 ? 1 : Math.max(0, 1 - (p - 0.65) / 0.35);
+      g.font = `${st.w} ${(st.px * pop * unit).toFixed(1)}px system-ui, sans-serif`;
+      const x = n.x + (st.jitter ? n.j * 5 * unit * (1 - p) * Math.sin(n.t * 70) : 0), y = n.y - n.t * st.rise;
+      if (st.stroke) { g.strokeStyle = st.stroke; g.lineWidth = 2 * unit * 1.5; g.strokeText(n.s, x, y); }
+      g.fillStyle = st.c; g.fillText(n.s, x, y);
     }
     g.globalAlpha = 1;
 
+    // HUD: steady, not shaken or zoomed
+    g.setTransform(scale, 0, 0, scale, ox, oy);
     // HUD: boss bar on top (with the half-HP mark), hero bar under it
     const bw = 460, bx = (W - bw) / 2;
     g.fillStyle = "#000a"; g.fillRect(bx - 4, 10, bw + 8, 22);
     g.fillStyle = "#c22f45"; g.fillRect(bx, 14, bw * B.hp / B.max, 14);
     g.fillStyle = "#fff8"; g.fillRect(bx + bw / 2 - 1, 12, 2, 18);
     g.fillStyle = "#fff"; g.font = "700 14px system-ui, sans-serif";
-    g.fillText(`👹 ${BOSS_NAME}${B.hp < B.max / 2 ? " · ENRAGED" : ""}`, W / 2, 50);
+    g.fillText(`👹 ${F.def.name} · ${TIERS[F.tier]}${F.enraged ? " · ENRAGED" : ""}`, W / 2, 50);
     g.fillStyle = "#000a"; g.fillRect(16, 12, 164, 16);
     g.fillStyle = "#4cd07d"; g.fillRect(18, 14, 160 * h.hp / h.max, 12);
     g.fillStyle = "#fff"; g.font = "600 11px system-ui, sans-serif"; g.textAlign = "left";
     g.fillText(`HP ${Math.ceil(h.hp)}`, 20, 42);
     const s = Math.floor(F.t); g.fillText(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`, 20, 58);
 
+    // the intro banner (spec 2.4): BOSS — STAGE · TIER and a one-line hint, in for 0.2 s, held, out by 2.4 s
+    if (F.t < 2.4) {
+      const a = F.t < 0.2 ? F.t / 0.2 : F.t > 1.8 ? Math.max(0, (2.4 - F.t) / 0.6) : 1, y0 = 74 + (1 - Math.min(1, F.t / 0.2)) * -12;
+      g.save(); g.globalAlpha = a; g.textAlign = "center";
+      const band = g.createLinearGradient(W / 2 - 330, 0, W / 2 + 330, 0);
+      band.addColorStop(0, "rgba(20,8,14,0)"); band.addColorStop(0.2, "rgba(20,8,14,.82)"); band.addColorStop(0.8, "rgba(20,8,14,.82)"); band.addColorStop(1, "rgba(20,8,14,0)");
+      g.fillStyle = band; g.fillRect(W / 2 - 330, y0, 660, 70);
+      g.fillStyle = "#e8b13a"; g.fillRect(W / 2 - 220, y0, 440, 2); g.fillRect(W / 2 - 220, y0 + 68, 440, 2);
+      g.font = "800 28px system-ui, sans-serif"; g.lineWidth = 4; g.strokeStyle = "#1a0608";
+      const title = `${F.def.name.toUpperCase()} — ${(STAGE_NAME[F.stage] || "The Crypt Halls").toUpperCase()} · ${TIERS[F.tier].toUpperCase()}`;
+      g.strokeText(title, W / 2, y0 + 34); g.fillStyle = "#ffd166"; g.fillText(title, W / 2, y0 + 34);
+      g.font = "600 14px system-ui, sans-serif"; g.fillStyle = "#ffe9e0";
+      g.fillText(`Watch for its ${F.def.sig} · 💨 Dash out of a red zone as it fills for a ✨ Perfect`, W / 2, y0 + 56);
+      g.restore();
+    }
+
     // the stick, where the thumb is
     if (input.stick) {
-      const st = input.stick, r = 50 * (window.devicePixelRatio > 1 ? Math.min(2, devicePixelRatio) : 1);
+      const st = input.stick, r = STICK * dpr();
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.strokeStyle = "#fff5"; g.lineWidth = 3; g.beginPath(); g.arc(st.x0, st.y0, r, 0, 7); g.stroke();
       g.fillStyle = "#fff6"; g.beginPath(); g.arc(st.x0 + input.mx * r, st.y0 + input.my * r, r * 0.42, 0, 7); g.fill();
     }
-    dgeBtn.classList.toggle("cd", h.dodgeCd > 0);
+    for (const k in actBtn) {
+      const c = h.cd[k], b = actBtn[k];
+      b.el.style.setProperty("--cd", (c / SKILL[k].cd).toFixed(3));
+      const txt = c > 0 ? (c < 1 ? c.toFixed(1) : String(Math.ceil(c))) : "";
+      if (b.n.textContent !== txt) b.n.textContent = txt;
+      b.el.classList.toggle("on", (k === "ward" && h.ward > 0) || (k === "fury" && h.fury > 0) || (k === "dash" && h.buff > 0));
+    }
   }
 
   function frame(now) {
     if (!F) return;
-    const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
-    step(dt); if (A()) A().dt = dt; draw();
+    // never below 0: start() stamps `last` with performance.now(), and the next frame's timestamp can be a hair
+    // earlier. A negative step pushed every cooldown just above 0, so a button pressed as a fight began was refused.
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000 || 0)); last = Math.max(last, now);
+    advance(dt);
     raf = requestAnimationFrame(frame);
+  }
+  // One frame of `dt` seconds: the shake, then the fight unless a hit-stop holds it, then the numbers and the drawing.
+  function advance(dt) {
+    JUICE.tick(dt);
+    let live = dt;
+    if (JUICE.stop > 0) { JUICE.stop = Math.max(0, JUICE.stop - dt * 1000); live = 0; }   // frozen, but still drawn
+    else step(dt);
+    if (live) tickNums(dt);
+    if (A()) A().dt = live;
+    draw();
   }
 
   /* ---------- the end cards ---------- */
   function end(win) {
-    F.over = true; input.atk = false;
+    F.over = true;
     if (win && A()) { F.dead = A().deathOf(F.boss, Math.atan2(F.hero.y - F.boss.y, F.hero.x - F.boss.x)); F.deadAt = F.t; }
+    let first = null;
     if (win) {
-      try { VAULT.earn(F.gold); VAULT.save(); } catch (_) { VAULT.gold += F.gold; }
-      sfx("coin");
-      try { navigator.vibrate && navigator.vibrate([60, 40, 120]); } catch (_) {}
+      const st = S(), key = clearKey(F.def.id, F.tier);
+      if (!st.bossCleared[key]) {
+        // First clear (spec 3.4; owner: "gold plus a guaranteed Legendary"): 4x more gold, one Legendary-or-better
+        // through the game's own drop (how "boss"), and the next tier if this was the highest. Set before drop(),
+        // whose save() then keeps it.
+        st.bossCleared[key] = true;
+        const unlocked = F.tier === (st.maxTier | 0) && st.maxTier < MAX_TIER;
+        if (unlocked) st.maxTier = (st.maxTier | 0) + 1;
+        first = { gold: F.gold * 4, unlocked, item: null };
+        try { const r = IDLE.drop(Math.max(8, best()), false, null, "boss"); first.item = r && r.it; } catch (_) {}
+        F.coins = Array.from({ length: 36 }, (_, i) => ({ x: F.boss.x, y: F.boss.y - 30, t0: F.t + i * 0.012, s: i,
+          vx: Math.cos(i * 2.4) * (120 + (i % 5) * 40), vy: -260 - (i % 7) * 30 }));
+        try { if (window.SEEDBORN_PARTY && typeof SEEDBORN_PARTY.cheer === "function") SEEDBORN_PARTY.cheer(`👑 ${F.def.name} down · ${TIERS[F.tier]}!`); } catch (_) {}
+      }
+      const pay = F.gold + (first ? first.gold : 0);
+      try { VAULT.earn(pay); VAULT.save(); } catch (_) { VAULT.gold += pay; }
+      F.paid = pay; F.first = first;
+      JUICE.stop = 0; JUICE.lastStop = -1e9; JUICE.hitStop(60); JUICE.shake(8, 260);
+      sfx("bossWin"); haptic("drop");
     }
     const s = Math.floor(F.t), time = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
     card.className = "bx-card" + (win ? "" : " lose");
+    const pd = `✨ ${F.perfects} Perfect Dash${F.perfects === 1 ? "" : "es"}`;
+    // the loss card stays sideways (spec 3.4): one tap to fight again, with what went wrong and how to beat it
+    const it = first && first.item, col = it && A() && A().rarityCol ? A().rarityCol(it.tier.id) : "#ffb347";
+    const next = win && F.tier < tierOk(MAX_TIER);
     card.innerHTML = win
-      ? `<h2>👹 Victory!</h2>${BOSS_NAME} falls in ${time}.<br><b>+🪙 ${fmt(F.gold)} gold</b>
-         <div><button class="go">⚔️ Fight again</button><button class="back">🎒 Back to idle</button></div>`
-      : `<h2>💀 Defeated</h2>${BOSS_NAME} had ${Math.ceil(100 * F.boss.hp / F.boss.max)}% HP left (${time}).<br>
-         <small>Step out of the red zones before they fill. 💨 Dodge takes no damage.</small>
-         <div><button class="go">🔄 Retry</button><button class="back">🎒 Back to idle</button></div>`;
+      ? `<h2>👑 Victory!</h2>${F.def.name} · ${TIERS[F.tier]} falls in ${time} · ${pd}<br><b>+🪙 ${fmt(F.paid)} gold</b>
+         ${first ? `<div class="first">🎁 FIRST CLEAR! ${it ? `<span style="color:${col}">${it.tier.label}</span> item → 🎒` : ""}${first.unlocked ? ` · 👑 ${TIERS[F.tier + 1]} unlocked` : ""}</div>` : ""}
+         <div>${next ? `<button class="go nx">👑 ${TIERS[F.tier + 1]}</button>` : `<button class="go">⚔️ Fight again</button>`}<button class="back">🎒 Back to idle</button></div>`
+      : `<h2>💀 Defeated</h2><div class="bx-stats"><span>👹 ${Math.max(1, Math.ceil(100 * F.boss.hp / F.boss.max))}% HP left</span><span>⏱ ${time}</span><span>${pd}</span></div>
+         <div class="bx-tip">💡 ${F.def.tip}</div>
+         <div><button class="go">🔄 Retry Boss</button><button class="back">🎒 Back to idle</button></div>`;
     const me = F;
     setTimeout(() => { if (F === me) card.hidden = false; }, win ? 900 : 500);   // let the fall (or the hit) be seen first
-    card.querySelector(".go").onclick = () => start();
+    const again = BOSSES.indexOf(F.def), tierNow = F.tier + (win && next ? 1 : 0);
+    card.querySelector(".go").onclick = () => { if (tierNow !== S().tier) { S().tier = tierNow; } start(again, tierNow); };
     card.querySelector(".back").onclick = () => exit();
   }
 
   /* ---------- enter / leave ---------- */
-  function start() {
-    newFight(); card.hidden = true; heroM = A() ? A().mover() : null;
-    input.mx = input.my = 0; input.atk = false; input.stick = null;
+  function start(stageIdx, tier) {
+    newFight(typeof stageIdx === "number" ? stageIdx : undefined, tier); card.hidden = true; heroM = A() ? A().mover() : null;
+    JUICE.reset(); for (const n of NUMS) n.on = false;
+    sfx("bossIntro");
+    input.mx = input.my = 0; input.stick = null; input.keys.clear();
     last = performance.now();
     cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
   }
-  function enter() {
-    if (IDLE.duel && IDLE.duel.busy) return;
-    orient("landscape"); window.SEEDBORN_PAUSED = true;
-    root.hidden = false; open.hidden = true;
-    fit(); start();
+  /* Entering (spec 3.1): the game is saved and paused (a Party stays connected: nothing here touches it), the root
+     gets .ix-boss-mode, and the phone turns sideways. In a browser there is no LockBridge to turn it, so a phone held
+     upright gets a "rotate" screen first; the fight starts when it is turned, or at "Play in portrait anyway". */
+  let pending = null;
+  function enter(stageIdx, tier) {
+    if (IDLE.duel && IDLE.duel.busy) return false;
+    gate.hidden = true;
+    const i = typeof stageIdx === "number" ? stageIdx : BOSSES.indexOf(bossOf((A() && A().stageId()) || "crypt"));
+    const t = tierOk(tier === undefined ? S().tier : tier);
+    S().tier = t;
+    try { IDLE.save && IDLE.save(); } catch (_) {}
+    orient("landscape"); window.SEEDBORN_PAUSED = true; document.documentElement.classList.add("ix-boss-mode");
+    root.hidden = false; open.hidden = true; card.hidden = true;
+    pending = { i, t };
+    fit();
+    if (bridge() || root.clientWidth >= root.clientHeight) go();
+    else rot.hidden = false;
+    return true;
+  }
+  function go() {
+    if (!pending) return;
+    const { i, t } = pending; pending = null; rot.hidden = true;
+    fit(); start(i, t);
   }
   function exit() {
-    F = null; cancelAnimationFrame(raf);
-    root.hidden = true; open.hidden = false; card.hidden = true;
-    window.SEEDBORN_PAUSED = false;
+    F = null; pending = null; cancelAnimationFrame(raf);
+    root.hidden = true; open.hidden = false; card.hidden = true; rot.hidden = true;
+    window.SEEDBORN_PAUSED = false; document.documentElement.classList.remove("ix-boss-mode");
     orient("portrait");
+  }
+
+  /* ---------- the 👑 Boss card (spec 3.1): who, their move, the tier, what a first clear pays ---------- */
+  const gate = document.createElement("div");
+  gate.className = "bx-gate"; gate.hidden = true;
+  document.body.appendChild(gate);
+  let gateTier = 0;
+  function openGate() {
+    if (IDLE.duel && IDLE.duel.busy) return;
+    gateTier = tierOk(S().tier); paintGate(); gate.hidden = false;
+  }
+  function paintGate() {
+    const d = bossOf((A() && A().stageId()) || "crypt"), done = !!S().bossCleared[clearKey(d.id, gateTier)];
+    gate.innerHTML = `<button class="x" aria-label="Close">✕</button>
+      <div class="st">${STAGE_NAME[d.id] || ""}</div><h2>👑 ${d.name}</h2>
+      <div class="sig">Signature: <b>${d.sig}</b> · enrages at half HP</div>
+      <div class="tier"><button class="dn" aria-label="Lower tier"${gateTier <= 0 ? " disabled" : ""}>◀</button><b>${TIERS[gateTier]}</b>
+        <button class="up" aria-label="Higher tier"${gateTier >= tierOk(MAX_TIER) ? " disabled" : ""}>▶</button></div>
+      <div class="rw${done ? " done" : ""}">${done ? "✓ Cleared at this tier · gold on every win" : `🎁 First clear: 5× gold + a <b>Legendary</b> or better${gateTier === (S().maxTier | 0) && gateTier < MAX_TIER ? ` · unlocks ${TIERS[gateTier + 1]}` : ""}`}</div>
+      <button class="go">⚔ Fight Solo Boss</button>
+      <button class="pty" disabled>🌍 Invite Party · coming soon</button>`;
+    gate.querySelector(".x").onclick = () => { gate.hidden = true; };
+    gate.querySelector(".dn").onclick = () => { gateTier = tierOk(gateTier - 1); paintGate(); };
+    gate.querySelector(".up").onclick = () => { gateTier = tierOk(gateTier + 1); paintGate(); };
+    gate.querySelector(".go").onclick = () => enter(BOSSES.indexOf(d), gateTier);
   }
   window.addEventListener("pagehide", () => { if (!root.hidden) orient("portrait"); });
   // no fight during a duel: the 👹 button hides while one is asked, running or showing its result
   setInterval(() => { if (root.hidden) open.hidden = !!(IDLE.duel && IDLE.duel.busy); }, 500);
 
-  open.addEventListener("click", enter);
+  open.addEventListener("click", openGate);
+  root.querySelector(".bx-rot-go").addEventListener("click", go);
   root.querySelector(".bx-x").addEventListener("click", exit);
-  window.addEventListener("resize", () => { if (!root.hidden) fit(); });
+  window.addEventListener("resize", () => { if (root.hidden) return; fit(); if (pending && root.clientWidth >= root.clientHeight) go(); });
 
   /* ---------- input: the left side of the screen is the stick, the buttons are on the right ---------- */
   const dpr = () => Math.min(2, window.devicePixelRatio || 1);
+  const STICK = 58;   // a 116 px stick, its centre where the thumb lands (spec 3.2)
   root.addEventListener("pointerdown", e => {
     if (!F || F.over || e.target !== cv) return;
     if (e.clientX > root.clientWidth * 0.55) return;
@@ -16771,37 +17416,49 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   root.addEventListener("pointermove", e => {
     const st = input.stick;
     if (!st || st.id !== e.pointerId) return;
-    const r = 50 * dpr(), dx = e.clientX * dpr() - st.x0, dy = e.clientY * dpr() - st.y0, d = Math.hypot(dx, dy);
+    const r = STICK * dpr(), dx = e.clientX * dpr() - st.x0, dy = e.clientY * dpr() - st.y0, d = Math.hypot(dx, dy);
     const k = d > r ? r / d : 1;
     input.mx = dx * k / r; input.my = dy * k / r;
   });
   const stickUp = e => { if (input.stick && input.stick.id === e.pointerId) { input.stick = null; input.mx = input.my = 0; } };
   root.addEventListener("pointerup", stickUp); root.addEventListener("pointercancel", stickUp);
 
-  const hold = (el, on, off) => {
-    el.addEventListener("pointerdown", e => { e.preventDefault(); on(); });
-    el.addEventListener("pointerup", off); el.addEventListener("pointercancel", off); el.addEventListener("pointerleave", off);
-  };
-  hold(atkBtn, () => { input.atk = true; }, () => { input.atk = false; });
-  const dodge = () => {
-    if (!F || F.over) return;
-    const h = F.hero;
-    if (h.dodgeCd > 0) return;
-    h.dodge = 0.22; h.iframe = 0.35; h.dodgeCd = 1.1;
-    sfx("dash");
-  };
-  hold(dgeBtn, dodge, () => {});
+  for (const k in actBtn) actBtn[k].el.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); use(k); });
 
+  // Captured on window, first: Seedborn's engine under the fight has its own 1 / 2 keys and stops them. While the
+  // fight is up its keys are the boss's, and nothing under the overlay sees them.
   window.addEventListener("keydown", e => {
     if (root.hidden) return;
     const k = e.key.toLowerCase();
-    if (k === " ") { dodge(); e.preventDefault(); return; }
+    if (KEY_SKILL[k]) { if (!e.repeat) use(KEY_SKILL[k]); e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (k === "escape") { exit(); return; }
     input.keys.add(k);
-  });
+  }, true);
   window.addEventListener("keyup", e => input.keys.delete(e.key.toLowerCase()));
 
-  window.SEEDBORN_BOSS = { enter, exit, start, state: () => F };   // for the console and a phone check
+  /* Hooks for IDLE-LINK's Party World Boss (spec 3.5). startParty and applyPartyState are stubs until that wave. */
+  window.BOSS = {
+    startSolo: o => enter(o && o.stageIdx, o && o.tier),
+    startParty: () => false,
+    applyPartyState: () => {},
+    exit,
+    tiers: TIERS,
+  };
+  // for the console, a phone check and tests/boss.test.cjs
+  window.SEEDBORN_BOSS = {
+    enter, exit, start, openGate, state: () => F, juice: JUICE, num, use,
+    nums: () => NUMS.filter(n => n.on).map(n => ({ s: n.s, k: n.k })),
+    hurt: n => F && hurtHero(n),
+    bosses: () => BOSSES.map(b => ({ id: b.id, name: b.name, moves: b.moves.map(m => m[0]) })),
+    cast(name) { if (F && MOVES[name]) MOVES[name](); },
+    frames(n, fps) { for (let i = 0; i < n && F; i++) advance(1 / (fps || 60)); },   // real frames, for tests: hit-stop included
+    sim(secs) { for (let i = 0; i < secs * 60 && F && !F.over; i++) step(1 / 60); },
+    shoot(crit) {   // one bolt that lands at once, as if fired from point blank
+      if (!F || F.over) return;
+      const r = Math.random; Math.random = () => (crit ? 0 : 0.99);
+      try { F.shots.push({ x: F.boss.x, y: F.boss.y, vx: 1, vy: 0, life: 1 }); step(0); } finally { Math.random = r; }
+    },
+  };   // for the console and a phone check
 })();
 </script>
 </body>
