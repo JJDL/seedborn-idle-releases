@@ -12146,7 +12146,13 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
 
    Everything is wrapped in one IIFE so it declares no global that could
    collide with a Seedborn name (a collision is a SyntaxError that blanks the
-   page; see Seedborn's CLAUDE.md). */
+   page; see Seedborn's CLAUDE.md).
+   Since the audit's split (F-23, Phase 1 chunk 4; owner 6 Dec: "start the split") this file is one of three that build
+   into the one closure: tools/build-web.sh pastes web/loot.js and web/link.js in at the "@include" lines below, in the
+   same order the code had before (the bag part of loot.js goes after the screen helpers it uses at load), so every
+   name is shared and runs in the same order as before. Who edits what: idle.js IDLE-APK (state, the run, the screen, the
+   lock screen, updates, boot); loot.js IDLE-LOOT (affixes, drops, sets, the bag and shop); link.js IDLE-LINK (party,
+   duels, trading, party stats). The fragments are not scripts of their own: never load them alone. */
 (() => {
   "use strict";
 
@@ -12274,6 +12280,15 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     const r = runNow(); if (r !== undefined) S.run = r;
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) {}
   }
+
+
+/* loot.js - Seedborn Idle's loot: Seedborn's affix tables by depth, rings and amulets, armor and the off-hand, item sets,
+   the drop table and bad-luck protection, and the bag: gear, appraisal, the shop and the stash.
+   Owner: IDLE-LOOT. LOOT_V lives here; changing what an item record means needs a LOOT_V bump.
+
+   A FRAGMENT of web/idle.js's closure, not a script: tools/build-web.sh pastes it in at idle.js's
+   "@include web/loot.js" line (and the bag, from its "@part bag" line on, at "@include web/loot.js#bag"), so it reads and writes the same S, G, VAULT, save(), log() ... as before the split
+   (audit F-23, owner 6 Dec). Declare nothing that idle.js or link.js already declares. */
 
   /* ---------- loot: Seedborn's affix tables, a ladder set by depth ----------
      forge() picks its ladder from sign-in + attestation, which an offline idle
@@ -12965,6 +12980,9 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     if (SB.aura) { const { col, ...a } = SB.aura; G.aura = a; G.auraCol = col; }
     G.sets = SB.active;
   }
+
+
+
 
   /* ---------- the run ---------- */
   let lastWave = 1, acc = 0, prev = performance.now(), runStart = 0, lastLv = 1, lastHp = 0;
@@ -13732,6 +13750,9 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     }
     return { potion, ward, fury, step, warden, paint };
   })();
+
+
+  /* @part bag: from here on, pasted in at idle.js's "@include web/loot.js#bag" line (after the screen helpers it uses) */
 
   /* ---------- 🎒 the bag: gear, appraisal and the shop (0.12.0) ----------
      Owner 4 Dec: "killing enemies will sometimes drop gold or items of different rarity. each player must have
@@ -14928,6 +14949,16 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     setTimeout(() => { el.away.hidden = true; }, 9000);
   }
 
+
+
+/* link.js - Seedborn Idle's link play over Google Nearby: the party (heroes on nearby phones join your run), duels,
+   trading, and the party stats panel. Internet duels are web/net.js; the Android side is PartyBridge.java.
+   Owner: IDLE-LINK. DUEL_V, TRADE_V, STATS_V and the PARTY_* limits live here.
+
+   A FRAGMENT of web/idle.js's closure, not a script: tools/build-web.sh pastes it in at idle.js's
+   "@include web/link.js" line, so it shares every name with idle.js and loot.js as before the split (audit F-23,
+   owner 6 Dec). Declare nothing that idle.js or loot.js already declares. */
+
   /* ---------- party: heroes on nearby phones join your run ----------
      The Android side (PartyBridge, Google Nearby Connections over Bluetooth
      and Wi-Fi) finds phones running this app and carries one small JSON card
@@ -16057,6 +16088,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   el.party.addEventListener("click", askParty);
   window.SEEDBORN_PARTY = PARTY;   // the Android bridge calls SEEDBORN_PARTY.event(type, id, data)
 
+
+
   /* ---------- the lock screen ----------
      The owner, 4 Dec: make it the default lock screen, "make it obvious how to remove the screen lock"; asked which
      way, "Both.": show on every wake (LockService) and a live wallpaper (IdleWallpaper). Android lets no app make
@@ -16795,6 +16828,20 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
 .bx-ward { right: 96px; bottom: 4px; --bg: #23797bd9; --glow: #5ce1e6; }
 .bx-fury { right: 80px; bottom: 76px; --bg: #b2303cd9; --glow: #ff9f1c; }
 .bx-pot { right: 10px; bottom: 98px; --bg: #3c9a4cd9; --glow: #6fe07a; }
+.bx-auto { position: absolute; top: 8px; right: 104px; background: #0008; color: #fff; border: 1px solid #fff5; border-radius: 16px;
+  padding: 6px 12px; font: 700 13px system-ui, sans-serif; z-index: 3; }
+.bx-auto.on { border-color: #5ce1e6; box-shadow: 0 0 10px #5ce1e688; }
+.bx-auto[hidden] { display: none; }
+.bx-gate .lob { text-align: left; margin: 8px 0; display: grid; gap: 6px; }
+.bx-gate .lob .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #1d1830; border-radius: 10px; padding: 7px 10px; }
+.bx-gate .lob .row.me { border: 1px solid #5ce1e688; }
+.bx-gate .lob .bot { font-size: 12px; opacity: .8; white-space: nowrap; }
+.bx-gate .lob .none { font-size: 12px; opacity: .75; padding: 4px 2px; }
+.bx-gate .mode { white-space: nowrap; }
+.bx-gate .mode button { border: 1px solid #fff4; background: #2a2440; color: #fffc; border-radius: 8px; padding: 6px 8px; font: 700 12px system-ui, sans-serif; margin-left: 4px; letter-spacing: 0; text-transform: none; }
+.bx-gate .mode button.on { background: #5ce1e6; color: #06232a; border-color: #5ce1e6; }
+.bx-gate .pty.back { border-style: solid; }
+.bx-card .bx-meter { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 12px; margin: 6px 0; font-size: 13px; opacity: .9; }
 .bx-x { position: absolute; top: 8px; right: 10px; background: #0008; color: #fff; border: 1px solid #fff5; border-radius: 16px;
   padding: 6px 11px; font: 600 13px/1 system-ui, sans-serif; }
 .bx-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #120f1e; border: 2px solid #e8b13a;
@@ -16837,7 +16884,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
 
   const root = document.createElement("div");
   root.className = "bx"; root.hidden = true;
-  root.innerHTML = `<canvas></canvas><button class="bx-x" aria-label="Leave the fight">✕ Leave</button>
+  root.innerHTML = `<canvas></canvas><button class="bx-x" aria-label="Leave the fight">✕ Leave</button><button class="bx-auto" hidden aria-label="Auto or Manual"></button>
     <div class="bx-acts">
       <div class="bx-act bx-pot" data-k="pot" role="button" aria-label="Potion (3)">🧪<b>POTION</b><i></i></div>
       <div class="bx-act bx-fury" data-k="fury" role="button" aria-label="Fury (2)">🔥<b>FURY</b><i></i></div>
@@ -16849,6 +16896,15 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   document.body.appendChild(root);
   const cv = root.querySelector("canvas"), g = cv.getContext("2d");
   const card = root.querySelector(".bx-card"), rot = root.querySelector(".bx-rot");
+  // 🤖 Auto / ✋ Manual for you, in a Party Boss: the bot plays you until you take over (or touch the stick)
+  const autoBtn = root.querySelector(".bx-auto");
+  function paintAuto() {
+    if (!F) return;
+    autoBtn.hidden = !F.party;
+    autoBtn.textContent = F.auto ? "🤖 Auto" : "✋ Manual"; autoBtn.classList.toggle("on", F.auto);
+  }
+  autoBtn.addEventListener("click", () => { if (!F || F.over) return; F.auto = !F.auto; F.hero.think = 0; paintAuto(); });
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const actBtn = {};
   for (const el of root.querySelectorAll(".bx-act")) actBtn[el.dataset.k] = { el, n: el.querySelector("i") };
 
@@ -16873,28 +16929,53 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   const KEY_SKILL = Object.fromEntries(Object.entries(SKILL).map(([k, v]) => [v.key, k]));
   const PERFECT_WINDOW = 0.25, PERFECT_BUFF = 2.0;   // a dash in a red zone's last 0.25 s: +25% damage for 2 s
 
-  function newFight(stageIdx, tier) {
+  /* ---------- 👥 the Party Boss (IDLE-PB 1; owner 6 Dec: "it goes to a lobby where people can choose to play manually or
+     play automatically by default ... otherwise, they will be defaulted to be played by bot") ----------
+     F.heroes is everyone in the fight; F.hero is always you. Party members fight as bots built from their hero card
+     (their class's sprite, their weapon's strength); you are played by the same bot unless you pick ✋ Manual. Live
+     manual join over Nearby is IDLE-PB 2 (IDLE-LINK), through BOSS.startParty / applyPartyState. Boss HP is the
+     spec's 1 / 2.2 / 3.3 / 4.4x for 1-4 heroes; the boss charges the closest healthy hero (aggro); a fallen hero
+     is revived by a friend standing beside them for 2 s; the fight is lost only when everyone is down. Only you,
+     the live player on this phone, are paid (owner's pick: "Live players, on their phones"). */
+  const PARTY_HP = [1, 2.2, 3.3, 4.4], REVIVE_S = 2, REVIVE_R = 70;
+  const mkHero = (x, y, o) => Object.assign({ x, y, hp: 100, max: 100, fx: 1, fy: 0, dodge: 0, iframe: 0, atkCd: 0, hurt: 0, root: 0, chill: 0,
+    cd: { dash: 0, ward: 0, fury: 0, pot: 0 }, ward: 0, fury: 0, buff: 0, heal: 0, down: false, rev: 0, dealt: 0, think: 0, plan: { mx: 0, my: 0 }, orb: 1 }, o);
+  function newFight(stageIdx, tier, party) {
     const b = best(), pw = gear();
     const def = BOSSES[stageIdx] || bossOf((A() && A().stageId()) || "crypt");
     tier = tierOk(tier === undefined ? S().tier : tier);
     F = {
       def, later: [], foes: [], fires: [],
       t: 0, over: false,
-      hero: { x: 200, y: H / 2, hp: 100, max: 100, fx: 1, fy: 0, dodge: 0, iframe: 0, atkCd: 0, hurt: 0, root: 0, chill: 0,
-              cd: { dash: 0, ward: 0, fury: 0, pot: 0 }, ward: 0, fury: 0, buff: 0, heal: 0 },
+      hero: mkHero(200, H / 2, { me: true, name: "You" }),
       boss: { x: 720, y: H / 2 + 20, hp: 0, max: 0, act: 1.6, mode: "walk", vx: 0, vy: 0, dash: 0, hurt: 0, hidden: 0, spin: 0, trail: false, trailT: 0, art: def.art },
       tier, hurtMul: 1 + 0.12 * tier, tele: Math.max(0.7, 1 - 0.03 * tier),
       dmg: 9 + 1.2 * b + 0.02 * pw,       // a hero hit grows with the best floor and the weapon
       gold: Math.round((150 + 30 * b + 0.1 * pw) * (1 + 0.25 * tier)),   // better gear and higher tiers pay more
       zones: [], shots: [], hits: 0, crits: 0, enraged: false, perfects: 0, taken: 0,
-      stage: def.id,
+      stage: def.id, party: party || null, auto: !!(party && party.auto),
     };
+    F.hero.dmg = F.dmg; F.heroes = [F.hero]; F.tgt = F.hero;
+    if (party) (party.allies || []).slice(0, 3).forEach((a, i) => {
+      // a friend's hit, from their weapon's strength next to yours (0.6-1.8x yours); unknown: the same as yours
+      const rel = a.power > 0 && pw > 0 ? Math.max(0.6, Math.min(1.8, a.power / pw)) : 1;
+      F.heroes.push(mkHero(150 + (i % 2) * 60, H / 2 + [-110, 110, 0][i], { name: String(a.name || "Friend").slice(0, 16),
+        cls: a.cls || "knight", uid: a.uid || null, bot: true, dmg: F.dmg * rel, mv: A() ? A().mover() : null, orb: i % 2 ? -1 : 1, range: [300, 210, 350][i] }));
+    });
     F.boss.act = Math.max(F.boss.act, INTRO + 0.4);   // the intro's grace: no attack while the banner is up
     // Scaled to the hero (owner's pick): ~45 s of steady hits at 3.2 a second without gear; the weapon's share of the
     // damage can shorten that to 30 s at most, never to nothing. Each Torment tier adds 8% on top.
     const base = 9 + 1.2 * b;
-    F.boss.max = F.boss.hp = Math.round(3.2 * Math.max(45 * base, 30 * F.dmg) * (1 + 0.08 * tier));
+    F.boss.max = F.boss.hp = Math.round(3.2 * Math.max(45 * base, 30 * F.dmg) * (1 + 0.08 * tier) * PARTY_HP[F.heroes.length - 1]);
   }
+  const up = () => F.heroes.filter(h => !h.down);
+  // aggro (spec 3, co-op 1): the boss turns on the closest hero, leaning toward the healthiest, so a tank can bait it
+  function aggro() {
+    let best = null, sc = -Infinity;
+    for (const h of up()) { const v = h.hp / h.max * 100 - Math.hypot(h.x - F.boss.x, h.y - F.boss.y) / 3; if (v > sc) { sc = v; best = h; } }
+    F.tgt = best || F.hero;
+  }
+  const T = () => (F.tgt && !F.tgt.down ? F.tgt : (up()[0] || F.hero));
 
   /* ---------- boss attacks: red zones that fill, then strike; bolts; burning floor ----------
      Everything delayed runs on the fight's own clock (F.later), never setTimeout, so a hit-stop delays it too and a
@@ -16904,7 +16985,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   function zone(z) { z.t = 0; z.dur *= speedUp() * F.tele; F.zones.push(z); sfx("telegraph"); return z; }
   const later = (d, fn) => F.later.push({ at: F.t + d * speedUp() * F.tele, fn });
   const cast = secs => { F.boss.mode = "cast"; F.boss.act = secs; };
-  const aim = () => { const B = F.boss, h = F.hero, dx = h.x - B.x, dy = h.y - B.y, d = Math.hypot(dx, dy) || 1; return { ux: dx / d, uy: dy / d, d, a: Math.atan2(dy, dx) }; };
+  const aim = () => { const B = F.boss, h = T(), dx = h.x - B.x, dy = h.y - B.y, d = Math.hypot(dx, dy) || 1; return { ux: dx / d, uy: dy / d, d, a: Math.atan2(dy, dx) }; };
   const clampX = x => Math.max(60, Math.min(W - 60, x)), clampY = y => Math.max(BOSS_TOP, Math.min(H - 40, y));
   function bolt(x, y, a, o) {
     o = o || {};
@@ -16916,7 +16997,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   }
   const MOVES = {
     // Bone Warden: Bone Ring cages whoever is inside when it closes; Slam Ring; the old charge
-    boneRing() { const h = F.hero; zone({ k: "circle", x: h.x, y: h.y, r: 105, dur: 1.25, dmg: 16, cage: true }); cast(1.6); },
+    boneRing() { const h = T(); zone({ k: "circle", x: h.x, y: h.y, r: 105, dur: 1.25, dmg: 16, cage: true }); cast(1.6); },
     slam() {
       const B = F.boss; zone({ k: "circle", x: B.x, y: B.y, r: 150, dur: 1.1, dmg: 24 });
       if (p2()) later(0.55, () => zone({ k: "circle", x: F.boss.x, y: F.boss.y, r: 170, dur: 1.0, dmg: 24 }));   // double slam
@@ -16929,7 +17010,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       for (let i = 0; i < n; i++) later(i * 1.35, () => {
         B.hidden = 0.4; sfx("dash");
         later(0.4, () => {
-          const h = F.hero;
+          const h = T();
           B.x = clampX(h.x - h.fx * 130); B.y = clampY(h.y - h.fy * 130 + 20); B.hidden = 0;
           const { a } = aim();
           zone({ k: "cone", x: B.x, y: B.y, a, spread: 1.22, len: 280, dur: 0.75, dmg: 26 });
@@ -16953,7 +17034,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     bombs() {
       const n = p2() ? 5 : 3;
       for (let i = 0; i < n; i++) later(i * 0.35, () => {   // the first lands on the hero, the rest scatter round them
-        const h = F.hero, j = i ? 1 : 0;
+        const h = T(), j = i ? 1 : 0;
         zone({ k: "circle", x: Math.max(40, Math.min(W - 40, h.x + j * (Math.random() - 0.5) * 120)), y: Math.max(HERO_TOP, Math.min(H - 30, h.y + j * (Math.random() - 0.5) * 90)), r: 70, dur: 1.0, dmg: 18, ember: true });
       });
       cast(0.8 + n * 0.35);
@@ -16973,11 +17054,12 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     },
     spires() {
       const n = p2() ? 3 : 2;
-      for (let i = 0; i < n; i++) later(i * 0.45, () => { const h = F.hero; zone({ k: "circle", x: h.x, y: h.y, r: 55, dur: 0.8, dmg: 20, ice: true }); });
+      for (let i = 0; i < n; i++) later(i * 0.45, () => { const h = T(); zone({ k: "circle", x: h.x, y: h.y, r: 55, dur: 0.8, dmg: 20, ice: true }); });
       cast(0.6 + n * 0.45);
     },
   };
   function pickAttack() {
+    aggro();
     let r = Math.random() * F.def.moves.reduce((a, m) => a + m[1], 0);
     for (const [name, w] of F.def.moves) { if ((r -= w) <= 0) { MOVES[name](); return; } }
     MOVES[F.def.moves[0][0]]();
@@ -16994,61 +17076,117 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     return along > -pad && along < z.len + pad && side < z.w / 2 + pad;
   }
 
-  function hurtHero(n) {
-    const h = F.hero;
-    if (h.iframe > 0 || F.over || F.t < INTRO) return;
+  function hurtHero(n, h) {
+    h = h || F.hero;
+    if (h.down || h.iframe > 0 || F.over || F.t < INTRO) return;
     n = Math.round(n * F.hurtMul);                             // the tier's damage
     if (h.ward > 0) n = Math.max(1, Math.round(n * 0.5));   // 🛡️ Ward: half damage
-    h.hp = Math.max(0, h.hp - n); F.taken += n; h.hurt = 0.25; h.iframe = 0.5;
+    h.hp = Math.max(0, h.hp - n); h.hurt = 0.25; h.iframe = 0.5;
     num(h.x, h.y - 60, `-${n}`, NUM.HURT);
-    JUICE.shake(6, 160, h.x - F.boss.x, h.y - F.boss.y);
-    haptic(n >= 20 ? "slam" : "tick"); sfx("hurt");
-    if (h.hp <= 0) end(false);
+    if (h.me) {   // the shake, buzz and sound are yours; a friend's hit is only a number
+      F.taken += n;
+      JUICE.shake(6, 160, h.x - F.boss.x, h.y - F.boss.y);
+      haptic(n >= 20 ? "slam" : "tick"); sfx("hurt");
+    }
+    if (h.hp <= 0) {
+      h.down = true; h.rev = 0; h.root = h.chill = h.ward = h.fury = h.dodge = 0;
+      if (!up().length) { end(false); return; }
+      num(h.x, h.y - 96, h.me ? "YOU'RE DOWN!" : "DOWN!", NUM.HURT); sfx("fall");
+      if (F.tgt === h) aggro();
+    }
   }
 
   /* ---------- using a button ---------- */
-  function use(k) {
+  function use(k, h) {
     if (!F || F.over || !SKILL[k]) return false;
-    const h = F.hero;
-    if (h.cd[k] > 0) return false;
+    h = h || F.hero;
+    if (h.down || h.cd[k] > 0) return false;
     h.cd[k] = SKILL[k].cd;
     if (k === "dash") {
       // ✨ Perfect Dash (spec 3.3): dashing while standing in a red zone in its last 0.25 s
       const z = F.zones.find(z => !z.hit && z.dur - z.t <= PERFECT_WINDOW && inZone(z, h.x, h.y, HERO_R * 0.6));
       h.dodge = 0.22; h.iframe = Math.max(h.iframe, 0.35); h.root = 0;   // a dash also breaks out of a cage
-      sfx("dash");
+      if (h.me) sfx("dash");
       if (z) {
-        F.perfects++; h.buff = PERFECT_BUFF;
+        if (h.me) F.perfects++;
+        h.buff = PERFECT_BUFF;
         h.cd.dash = 0.5; h.cd.ward = Math.max(0, h.cd.ward - 1.5); h.cd.fury = Math.max(0, h.cd.fury - 1.5);   // the refund
         h.iframe = Math.max(h.iframe, z.dur - z.t + 0.12);   // safe through the strike it dodged
         num(h.x, h.y - 96, "✨ PERFECT!", NUM.CYAN);
-        JUICE.hitStop(45); JUICE.shake(3, 90, h.fx, h.fy);
-        sfx("perfect"); haptic("dash");
+        if (h.me) { JUICE.hitStop(45); JUICE.shake(3, 90, h.fx, h.fy); sfx("perfect"); haptic("dash"); }
       }
     } else if (k === "ward") {
-      h.ward = SKILL.ward.lasts; num(h.x, h.y - 96, "SHIELD!", NUM.CYAN); sfx("temper"); haptic("tick");
+      h.ward = SKILL.ward.lasts; num(h.x, h.y - 96, "SHIELD!", NUM.CYAN); if (h.me) { sfx("temper"); haptic("tick"); }
     } else if (k === "fury") {
-      h.fury = SKILL.fury.lasts; num(h.x, h.y - 96, "FURY!", NUM.AMBER); sfx("streak", 12); haptic("tick");
+      h.fury = SKILL.fury.lasts; num(h.x, h.y - 96, "FURY!", NUM.AMBER); if (h.me) { sfx("streak", 12); haptic("tick"); }
     } else if (k === "pot") {
       const add = Math.min(h.max - h.hp, Math.round(h.max * SKILL.pot.heal));
-      h.hp += add; h.heal = 0.6; num(h.x, h.y - 96, `+${add}`, NUM.HEAL); sfx("gulp"); haptic("tick");
+      h.hp += add; h.heal = 0.6; num(h.x, h.y - 96, `+${add}`, NUM.HEAL); if (h.me) { sfx("gulp"); haptic("tick"); }
     }
     return true;
   }
 
   /* ---------- the step ---------- */
-  function step(dt) {
-    F.t += dt;
-    if (F.over) return;   // time runs on for the fall
-    const h = F.hero, B = F.boss;
+  /* The bot (owner: "defaulted to be played by bot"): every 0.18 s it looks again. It walks out of a filling red zone
+     the short way, dashes out at the last moment, wards a strike it cannot leave, goes to a fallen friend, sidesteps a
+     bolt, and otherwise keeps ~250 from the boss, circling. Potion under 40% life; Fury whenever it is ready. */
+  function bot(h, dt) {
+    h.think -= dt;
+    if (h.think > 0) return h.plan;
+    h.think = 0.18;
+    const B = F.boss;
+    let mx = 0, my = 0;
+    const z = F.zones.find(z => !z.hit && inZone(z, h.x, h.y, HERO_R + 12)) ||
+      F.fires.map(f => ({ k: "circle", x: f.x, y: f.y, r: f.r, dur: 9, t: 0 })).find(z => inZone(z, h.x, h.y, HERO_R));
+    const fallen = F.heroes.filter(o => o.down && o !== h).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
+    if (z) {
+      if (z.k === "circle") { mx = h.x - z.x; my = h.y - z.y; }
+      else if (z.k === "cone") { const side = wrap(Math.atan2(h.y - z.y, h.x - z.x) - z.a) >= 0 ? 1 : -1; mx = Math.cos(z.a + side * Math.PI / 2); my = Math.sin(z.a + side * Math.PI / 2); }
+      else { const side = (-(h.x - z.x) * z.uy + (h.y - z.y) * z.ux) >= 0 ? 1 : -1; mx = -z.uy * side; my = z.ux * side; }
+      if (!mx && !my) { mx = Math.random() - 0.5; my = Math.random() - 0.5; }
+      const left = z.dur - z.t;
+      if (left < 0.32) { const d = Math.hypot(mx, my) || 1; h.fx = mx / d; h.fy = my / d; use("dash", h); }
+      if (left < 0.5 && h.cd.dash > 0) use("ward", h);
+    } else if (fallen) {
+      const d = Math.hypot(fallen.x - h.x, fallen.y - h.y);
+      if (d > REVIVE_R * 0.6) { mx = fallen.x - h.x; my = fallen.y - h.y; }
+    } else {
+      const o = F.foes.find(o => Math.hypot(o.x - h.x, o.y - h.y) < 120 && (o.x - h.x) * o.vx + (o.y - h.y) * o.vy < 0);
+      if (o) { mx = -o.vy; my = o.vx; if ((h.x - o.x) * mx + (h.y - o.y) * my < 0) { mx = -mx; my = -my; } }
+      else {
+        const dx = h.x - B.x, dy = h.y - B.y, d = Math.hypot(dx, dy) || 1, r = h.range || 250;   // each bot its own range
+        if (d < r - 50) { mx = dx / d; my = dy / d; }
+        else if (d > r + 70) { mx = -dx / d; my = -dy / d; }
+        else { mx = -dy / d * h.orb; my = dx / d * h.orb; }
+      }
+    }
+    if (!z) for (const o of F.heroes) {   // spread out: a friend closer than 75 pushes away (a fallen one does not)
+      if (o === h || o.down || o === fallen) continue;
+      const dx = h.x - o.x, dy = h.y - o.y, d = Math.hypot(dx, dy);
+      if (d < 75) { mx += (dx || Math.random() - 0.5) / (d || 1) * 1.5; my += (dy || Math.random() - 0.5) / (d || 1) * 1.5; }
+    }
+    // never pinned to a wall: turn the circling round, lean back toward the middle
+    if (h.x < 70 || h.x > W - 70 || h.y < HERO_TOP + 20 || h.y > H - 40) { h.orb = -h.orb; mx += (W / 2 - h.x) / W; my += (H / 2 - h.y) / H; }
+    const m = Math.hypot(mx, my);
+    h.plan = m > 0.01 ? { mx: mx / m, my: my / m } : { mx: 0, my: 0 };
+    if (h.hp < h.max * 0.4) use("pot", h);
+    if (F.t > INTRO + 1 && B.hidden <= 0) use("fury", h);
+    return h.plan;
+  }
 
-    // hero movement: stick or keys; a dodge is a short fast dash with no damage taken
-    let mx = input.mx, my = input.my;
-    const k = input.keys;
-    if (k.has("a") || k.has("arrowleft")) mx -= 1;
-    if (k.has("d") || k.has("arrowright")) mx += 1;
-    if (k.has("w") || k.has("arrowup")) my -= 1;
-    if (k.has("s") || k.has("arrowdown")) my += 1;
+  function heroStep(h, dt) {
+    if (h.down) return;
+    // hero movement: stick or keys for you in Manual, the bot otherwise; a dodge is a short fast dash with no damage taken
+    let mx, my;
+    if (h.me && F.auto && (input.stick || input.keys.size)) { F.auto = false; num(h.x, h.y - 96, "✋ MANUAL", NUM.CYAN); paintAuto(); }
+    if (h.me && !F.auto) {
+      mx = input.mx; my = input.my;
+      const k = input.keys;
+      if (k.has("a") || k.has("arrowleft")) mx -= 1;
+      if (k.has("d") || k.has("arrowright")) mx += 1;
+      if (k.has("w") || k.has("arrowup")) my -= 1;
+      if (k.has("s") || k.has("arrowdown")) my += 1;
+    } else ({ mx, my } = bot(h, dt));
     const m = Math.hypot(mx, my);
     if (m > 0.12) { const s = Math.min(1, m); mx /= m; my /= m; h.fx = mx; h.fy = my; mx *= s; my *= s; } else { mx = my = 0; }
     h.iframe = Math.max(0, h.iframe - dt); h.hurt = Math.max(0, h.hurt - dt);
@@ -17063,20 +17201,44 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     // auto-attack: a bolt at the boss every 0.31 s once the intro is over (🔥 Fury: 45% faster)
     h.atkCd = Math.max(0, h.atkCd - dt);
     if (h.atkCd <= 0 && F.t >= INTRO) {
+      const B = F.boss;
       h.atkCd = 0.31 / (h.fury > 0 ? 1.45 : 1);
       const dx = B.x - h.x, dy = B.y - h.y, d = Math.hypot(dx, dy) || 1;
-      F.shots.push({ x: h.x, y: h.y, vx: dx / d * 720, vy: dy / d * 720, life: 0.9 });
+      F.shots.push({ x: h.x, y: h.y, vx: dx / d * 720, vy: dy / d * 720, life: 0.9, h });
     }
+  }
+
+  // a fallen hero gets up after a friend has stood beside them for 2 s (spec 3, co-op 3)
+  function revive(dt) {
+    for (const d of F.heroes) {
+      if (!d.down) continue;
+      const near = up().some(o => Math.hypot(o.x - d.x, o.y - d.y) < REVIVE_R);
+      d.rev = near ? d.rev + dt : Math.max(0, d.rev - dt / 2);
+      if (d.rev >= REVIVE_S) {
+        d.down = false; d.rev = 0; d.hp = Math.round(d.max * 0.35); d.iframe = 1.2; d.heal = 0.6;
+        num(d.x, d.y - 96, d.me ? "YOU'RE BACK!" : "REVIVED!", NUM.HEAL); sfx("gulp"); if (d.me) haptic("drop");
+      }
+    }
+  }
+
+  function step(dt) {
+    F.t += dt;
+    if (F.over) return;   // time runs on for the fall
+    const h = F.hero, B = F.boss;
+    for (const x of F.heroes) heroStep(x, dt);
+    if (F.heroes.length > 1) revive(dt);
     for (const s of F.shots) {
       s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
       if (s.life > 0 && B.hidden <= 0 && Math.hypot(s.x - B.x, s.y - B.y) < F.def.r) {
         s.life = 0;
-        const crit = Math.random() < 0.15 + (F.hero.fury > 0 ? 0.30 : 0);
-        const n = Math.round(F.dmg * (crit ? 2 : 1) * (F.hero.buff > 0 ? 1.25 : 1) * (0.9 + Math.random() * 0.2));
+        const by = s.h || F.hero;
+        const crit = Math.random() < 0.15 + (by.fury > 0 ? 0.30 : 0);
+        const n = Math.round((by.dmg || F.dmg) * (crit ? 2 : 1) * (by.buff > 0 ? 1.25 : 1) * (0.9 + Math.random() * 0.2));
+        by.dealt += n;
         const wasHigh = B.hp > B.max / 2;
         B.hp = Math.max(0, B.hp - n); B.hurt = 0.07; F.hits++;   // a 70 ms white flash (spec 2.1)
         num(B.x + (Math.random() - 0.5) * 50, B.y - F.def.r * 1.6, crit ? `${fmt(n)}!` : fmt(n), crit ? NUM.CRIT : NUM.HIT);
-        if (crit) { F.crits++; JUICE.hitStop(30); JUICE.shake(3, 90, s.vx, s.vy); sfx("crit"); } else sfx("hit");
+        if (crit) { F.crits++; if (by.me) { JUICE.hitStop(30); JUICE.shake(3, 90, s.vx, s.vy); } sfx("crit"); } else if (by.me) sfx("hit");
         if (B.hp <= 0) { end(true); return; }
         if (wasHigh && B.hp <= B.max / 2) {   // phase break: the boss enrages
           F.enraged = true; JUICE.hitStop(60); JUICE.shake(8, 220);
@@ -17098,12 +17260,12 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       B.spin -= dt;
       const { ux, uy, d } = aim();
       if (d > 20) { B.x = clampX(B.x + ux * 265 * dt); B.y = clampY(B.y + uy * 265 * dt); }
-      if (d < 78) hurtHero(10);
+      for (const x of up()) if (Math.hypot(x.x - B.x, x.y - B.y) < 78) hurtHero(10, x);
       if (B.spin <= 0) { B.mode = "walk"; B.act = 0.9 * speedUp(); }
     } else {
       B.act -= dt;
       if (B.mode === "walk") {
-        const dx = h.x - B.x, dy = h.y - B.y, d = Math.hypot(dx, dy) || 1;
+        const t = T(), dx = t.x - B.x, dy = t.y - B.y, d = Math.hypot(dx, dy) || 1;
         if (d > 130) { B.x += dx / d * 70 * dt; B.y = Math.max(BOSS_TOP, Math.min(H - 40, B.y + dy / d * 70 * dt)); }
       }
       if (B.act <= 0) {
@@ -17111,17 +17273,17 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         else pickAttack();
       }
     }
-    if (B.hidden <= 0 && Math.hypot(h.x - B.x, h.y - B.y) < F.def.r + HERO_R) hurtHero(8);   // touching the boss hurts a little
+    if (B.hidden <= 0) for (const x of up()) if (Math.hypot(x.x - B.x, x.y - B.y) < F.def.r + HERO_R) hurtHero(8, x);   // touching the boss hurts a little
     if (F.over) return;
 
     // the boss's bolts, and burning floor
     for (const o of F.foes) {
       o.x += o.vx * dt; o.y += o.vy * dt; o.life -= dt;
       if (o.x < -20 || o.x > W + 20 || o.y < -20 || o.y > H + 20) o.life = 0;
-      if (o.life > 0 && Math.hypot(o.x - h.x, o.y - h.y) < o.r + HERO_R) { o.life = 0; hurtHero(o.dmg); if (F.over) return; }
+      for (const x of up()) if (o.life > 0 && Math.hypot(o.x - x.x, o.y - x.y) < o.r + HERO_R) { o.life = 0; hurtHero(o.dmg, x); if (F.over) return; }
     }
     F.foes = F.foes.filter(o => o.life > 0);
-    for (const f of F.fires) { f.life -= dt; if (Math.hypot(f.x - h.x, f.y - h.y) < f.r) hurtHero(6); }
+    for (const f of F.fires) { f.life -= dt; for (const x of up()) if (Math.hypot(f.x - x.x, f.y - x.y) < f.r) hurtHero(6, x); }
     F.fires = F.fires.filter(f => f.life > 0);
 
     // zones fill, then strike whoever is inside
@@ -17132,13 +17294,15 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         z.hit = true; z.fade = 0.25;
         const big = z.charge || z.k === "cone" || z.r >= 120;
         if (big) { JUICE.shake(8, 220, h.x - z.x, h.y - z.y); sfx("slam"); } else JUICE.shake(4, 120);
-        const inside = inZone(z, h.x, h.y, HERO_R * 0.6), safe = h.iframe > 0;
-        if (inside) hurtHero(z.dmg);
-        if (inside && !safe && !F.over) {
-          if (z.cage) { h.root = 1.5; num(h.x, h.y - 96, "CAGED!", NUM.AMBER); haptic("slam"); }
-          if (z.chill) { h.chill = 2; num(h.x, h.y - 96, "CHILLED!", NUM.CYAN); }
+        for (const x of up()) {
+          const inside = inZone(z, x.x, x.y, HERO_R * 0.6), safe = x.iframe > 0;
+          if (inside) hurtHero(z.dmg, x);
+          if (inside && !safe && !F.over && !x.down) {
+            if (z.cage) { x.root = 1.5; num(x.x, x.y - 96, "CAGED!", NUM.AMBER); if (x.me) haptic("slam"); }
+            if (z.chill) { x.chill = 2; num(x.x, x.y - 96, "CHILLED!", NUM.CYAN); }
+          }
+          if (F.over) return;
         }
-        if (F.over) return;
         if (z.charge) { B.vx = z.ux * z.len / 0.35; B.vy = z.uy * z.len / 0.35; B.dash = 0.35; B.trail = !!z.trail; B.trailT = 0; }
       }
       if (z.hit) z.fade -= dt;
@@ -17247,8 +17411,18 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       if (drawn) return;
       g.fillStyle = B.hurt > 0 ? "#fff" : "#6d4a8c"; g.beginPath(); g.arc(B.x, B.y, R, 0, 7); g.fill();
     };
-    const drawHero = () => {
+    const drawHero = h => {
       g.save();
+      if (h.down) {   // fallen: greyed, lying low, a ring filling as a friend revives them
+        g.globalAlpha = 0.5; g.filter = "grayscale(1) brightness(0.7)";
+        const ok = A() && A().hero(g, h.me ? HERO_ID() : h.cls, h.me ? heroM : h.mv, h.x, h.y + 6, 0, 70, Math.PI / 2);
+        g.filter = "none"; g.globalAlpha = 1;
+        if (!ok) { g.fillStyle = "#777"; g.beginPath(); g.arc(h.x, h.y, HERO_R, 0, 7); g.fill(); }
+        g.strokeStyle = "#ffffff55"; g.lineWidth = 4; g.beginPath(); g.arc(h.x, h.y - 30, 20, 0, 7); g.stroke();
+        if (h.rev > 0) { g.strokeStyle = "#6fe07a"; g.beginPath(); g.arc(h.x, h.y - 30, 20, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * h.rev / REVIVE_S); g.stroke(); }
+        g.fillStyle = "#fff"; g.font = "bold 16px system-ui, sans-serif"; g.textAlign = "center"; g.fillText("✚", h.x, h.y - 24);
+        g.restore(); return;
+      }
       // the buttons' effects, at the hero's feet: Ward a cyan ring, Fury an ember glow, Perfect a gold glow, a heal green
       const ring = (c, r, a, w) => { g.globalAlpha = a; g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.ellipse(h.x, h.y + 4, r, r * 0.42, 0, 0, 7); g.stroke(); };
       if (h.ward > 0) { ring("#5ce1e6", 34 + 2 * Math.sin(F.t * 9), 0.85, 4); ring("#5ce1e6", 44, 0.3, 8); }
@@ -17262,12 +17436,23 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       if (h.dodge > 0) { g.globalAlpha = 0.35; g.fillStyle = "#5ce1e6"; g.beginPath(); g.ellipse(h.x - h.fx * 22, h.y + 10, 18, 7, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
       if (h.hurt > 0) g.filter = "sepia(1) saturate(6) hue-rotate(-50deg)";
       const aimAt = Math.atan2(B.y - h.y, B.x - h.x);
-      const ok = A() && A().hero(g, HERO_ID(), heroM, h.x, h.y - 6, F.t, 84, aimAt);
+      const ok = A() && A().hero(g, h.me ? HERO_ID() : h.cls, h.me ? heroM : h.mv, h.x, h.y - 6, F.t, 84, aimAt);
       g.filter = "none";
-      if (!ok) { g.fillStyle = h.hurt > 0 ? "#ff8a8a" : "#5ce1e6"; g.beginPath(); g.arc(h.x, h.y, HERO_R, 0, 7); g.fill(); }
+      if (!ok) { g.fillStyle = h.hurt > 0 ? "#ff8a8a" : h.me ? "#5ce1e6" : "#c3a6ff"; g.beginPath(); g.arc(h.x, h.y, HERO_R, 0, 7); g.fill(); }
+      g.globalAlpha = 1;
+      if (F.heroes.length > 1) {   // in a party: a name and a life bar over every hero; bots say so
+        const tag = h.me ? (F.auto ? "You 🤖" : "You") : `${h.name} 🤖`;
+        g.font = "bold 13px system-ui, sans-serif"; g.textAlign = "center";
+        const ty = Math.max(24, h.y - 104);   // over the head, but never off the top of the arena
+        g.fillStyle = "#000a"; g.fillRect(h.x - 26, ty, 52, 6);
+        g.fillStyle = h.hp / h.max > 0.35 ? "#4cd07d" : "#ff5d5d"; g.fillRect(h.x - 26, ty, 52 * h.hp / h.max, 6);
+        g.lineWidth = 3; g.strokeStyle = "#000c"; g.strokeText(tag, h.x, ty - 6);
+        g.fillStyle = h.me ? "#5ce1e6" : "#fff"; g.fillText(tag, h.x, ty - 6);
+      }
       g.restore();
     };
-    if (B.y < h.y) { drawBoss(); drawHero(); } else { drawHero(); drawBoss(); }   // the lower one is in front
+    // the lower one is in front: everyone in order of their feet
+    [...F.heroes.map(x => [x.y, () => drawHero(x)]), [B.y, drawBoss]].sort((a, b) => a[0] - b[0]).forEach(d => d[1]());
 
     // the first clear's piñata: coins burst out of the boss and fall
     if (F.coins) for (const c of F.coins) {
@@ -17307,6 +17492,12 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     g.fillStyle = "#fff"; g.font = "600 11px system-ui, sans-serif"; g.textAlign = "left";
     g.fillText(`HP ${Math.ceil(h.hp)}`, 20, 42);
     const s = Math.floor(F.t); g.fillText(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`, 20, 58);
+    F.heroes.slice(1).forEach((x, i) => {   // the party, under your own bar
+      const y = 70 + i * 18;
+      g.fillStyle = "#000a"; g.fillRect(16, y, 110, 10);
+      g.fillStyle = x.down ? "#666" : "#9b7dff"; g.fillRect(17, y + 1, 108 * (x.down ? x.rev / REVIVE_S : x.hp / x.max), 8);
+      g.fillStyle = "#fff"; g.font = "600 11px system-ui, sans-serif"; g.fillText(`${x.down ? "✚ " : ""}${x.name}`, 132, y + 9);
+    });
 
     // the intro banner (spec 2.4): BOSS — STAGE · TIER and a one-line hint, in for 0.2 s, held, out by 2.4 s
     if (F.t < 2.4) {
@@ -17391,23 +17582,27 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     // the loss card stays sideways (spec 3.4): one tap to fight again, with what went wrong and how to beat it
     const it = first && first.item, col = it && A() && A().rarityCol ? A().rarityCol(it.tier.id) : "#ffb347";
     const next = win && F.tier < tierOk(MAX_TIER);
+    const total = F.heroes.reduce((a, x) => a + x.dealt, 0) || 1;
+    const meter = F.heroes.length > 1 ? `<div class="bx-meter">${F.heroes.slice().sort((a, b) => b.dealt - a.dealt)
+      .map(x => `<span>${x.me ? "🧑 You" : `🤖 ${esc(x.name)}`} ${Math.round(100 * x.dealt / total)}%</span>`).join("")}</div>` : "";
     card.innerHTML = win
       ? `<h2>👑 Victory!</h2>${F.def.name} · ${TIERS[F.tier]} falls in ${time} · ${pd}<br><b>+🪙 ${fmt(F.paid)} gold</b>
-         ${first ? `<div class="first">🎁 FIRST CLEAR! ${it ? `<span style="color:${col}">${it.tier.label}</span> item → 🎒` : ""}${first.unlocked ? ` · 👑 ${TIERS[F.tier + 1]} unlocked` : ""}</div>` : ""}
+         ${meter}${first ? `<div class="first">🎁 FIRST CLEAR! ${it ? `<span style="color:${col}">${it.tier.label}</span> item → 🎒` : ""}${first.unlocked ? ` · 👑 ${TIERS[F.tier + 1]} unlocked` : ""}</div>` : ""}
          <div>${next ? `<button class="go nx">👑 ${TIERS[F.tier + 1]}</button>` : `<button class="go">⚔️ Fight again</button>`}<button class="back">🎒 Back to idle</button></div>`
       : `<h2>💀 Defeated</h2><div class="bx-stats"><span>👹 ${Math.max(1, Math.ceil(100 * F.boss.hp / F.boss.max))}% HP left</span><span>⏱ ${time}</span><span>${pd}</span></div>
-         <div class="bx-tip">💡 ${F.def.tip}</div>
+         ${meter}<div class="bx-tip">💡 ${F.def.tip}</div>
          <div><button class="go">🔄 Retry Boss</button><button class="back">🎒 Back to idle</button></div>`;
     const me = F;
     setTimeout(() => { if (F === me) card.hidden = false; }, win ? 900 : 500);   // let the fall (or the hit) be seen first
-    const again = BOSSES.indexOf(F.def), tierNow = F.tier + (win && next ? 1 : 0);
-    card.querySelector(".go").onclick = () => { if (tierNow !== S().tier) { S().tier = tierNow; } start(again, tierNow); };
+    const again = BOSSES.indexOf(F.def), tierNow = F.tier + (win && next ? 1 : 0), party = F.party && { ...F.party, auto: F.auto };
+    card.querySelector(".go").onclick = () => { if (tierNow !== S().tier) { S().tier = tierNow; } start(again, tierNow, party); };
     card.querySelector(".back").onclick = () => exit();
   }
 
   /* ---------- enter / leave ---------- */
-  function start(stageIdx, tier) {
-    newFight(typeof stageIdx === "number" ? stageIdx : undefined, tier); card.hidden = true; heroM = A() ? A().mover() : null;
+  function start(stageIdx, tier, party) {
+    newFight(typeof stageIdx === "number" ? stageIdx : undefined, tier, party); card.hidden = true; heroM = A() ? A().mover() : null;
+    paintAuto();
     JUICE.reset(); for (const n of NUMS) n.on = false;
     sfx("bossIntro");
     input.mx = input.my = 0; input.stick = null; input.keys.clear();
@@ -17418,7 +17613,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
      gets .ix-boss-mode, and the phone turns sideways. In a browser there is no LockBridge to turn it, so a phone held
      upright gets a "rotate" screen first; the fight starts when it is turned, or at "Play in portrait anyway". */
   let pending = null;
-  function enter(stageIdx, tier) {
+  function enter(stageIdx, tier, party) {
     if (IDLE.duel && IDLE.duel.busy) return false;
     gate.hidden = true;
     const i = typeof stageIdx === "number" ? stageIdx : BOSSES.indexOf(bossOf((A() && A().stageId()) || "crypt"));
@@ -17427,7 +17622,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     try { IDLE.save && IDLE.save(); } catch (_) {}
     orient("landscape"); window.SEEDBORN_PAUSED = true; document.documentElement.classList.add("ix-boss-mode");
     root.hidden = false; open.hidden = true; card.hidden = true;
-    pending = { i, t };
+    pending = { i, t, party: party || null };
     fit();
     if (bridge() || root.clientWidth >= root.clientHeight) go();
     else rot.hidden = false;
@@ -17435,8 +17630,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   }
   function go() {
     if (!pending) return;
-    const { i, t } = pending; pending = null; rot.hidden = true;
-    fit(); start(i, t);
+    const { i, t, party } = pending; pending = null; rot.hidden = true;
+    fit(); start(i, t, party);
   }
   function exit() {
     F = null; pending = null; cancelAnimationFrame(raf);
@@ -17463,11 +17658,42 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         <button class="up" aria-label="Higher tier"${gateTier >= tierOk(MAX_TIER) ? " disabled" : ""}>▶</button></div>
       <div class="rw${done ? " done" : ""}">${done ? "✓ Cleared at this tier · gold on every win" : `🎁 First clear: 5× gold + a <b>Legendary</b> or better${gateTier === (S().maxTier | 0) && gateTier < MAX_TIER ? ` · unlocks ${TIERS[gateTier + 1]}` : ""}`}</div>
       <button class="go">⚔ Fight Solo Boss</button>
-      <button class="pty" disabled>🌍 Invite Party · coming soon</button>`;
+      <button class="pty">👥 Party Boss</button>`;
     gate.querySelector(".x").onclick = () => { gate.hidden = true; };
     gate.querySelector(".dn").onclick = () => { gateTier = tierOk(gateTier - 1); paintGate(); };
     gate.querySelector(".up").onclick = () => { gateTier = tierOk(gateTier + 1); paintGate(); };
     gate.querySelector(".go").onclick = () => enter(BOSSES.indexOf(d), gateTier);
+    gate.querySelector(".pty").onclick = () => paintLobby();
+  }
+  /* The Party Boss lobby: you (🤖 Auto by default, or ✋ Manual) and everyone in your Party, each played by the bot
+     from their hero card. Live manual join is IDLE-PB 2 (IDLE-LINK). */
+  let lobbyAuto = true;
+  function partyRoster() {
+    try {
+      return (IDLE.party && typeof IDLE.party.roster === "function" ? IDLE.party.roster() : []).slice(0, 3).map(r => {
+        let power = 0; try { power = r.w ? IDLE.power(r.w) : 0; } catch (_) {}
+        return { uid: r.uid, name: r.name, cls: r.cls, power };
+      });
+    } catch (_) { return []; }
+  }
+  function paintLobby() {
+    const d = bossOf((A() && A().stageId()) || "crypt"), allies = partyRoster(), n = allies.length + 1;
+    gate.innerHTML = `<button class="x" aria-label="Close">✕</button>
+      <div class="st">👥 Party Boss · ${STAGE_NAME[d.id] || ""}</div><h2>👑 ${d.name}</h2>
+      <div class="sig">${TIERS[gateTier]} · ${n} hero${n > 1 ? "es" : ""} · boss life ×${PARTY_HP[n - 1]}</div>
+      <div class="lob">
+        <div class="row me"><span>🧑 You</span><span class="mode"><button class="au${lobbyAuto ? " on" : ""}">🤖 Auto</button><button class="ma${lobbyAuto ? "" : " on"}">✋ Manual</button></span></div>
+        ${allies.map(a => `<div class="row"><span>${esc(a.name)}</span><span class="bot">🤖 Bot${a.power ? ` · ⚔ ${fmt(a.power)}` : ""}</span></div>`).join("")}
+        ${allies.length ? "" : `<div class="none">No one in your Party yet: heroes on nearby phones join here. You can still go in alone.</div>`}
+      </div>
+      <div class="rw">Friends fight as bots for now; joining live comes next. Fallen heroes are revived by standing beside them for 2 s.</div>
+      <button class="go">⚔ Start Party Boss</button>
+      <button class="pty back">◀ Back</button>`;
+    gate.querySelector(".x").onclick = () => { gate.hidden = true; };
+    gate.querySelector(".au").onclick = () => { lobbyAuto = true; paintLobby(); };
+    gate.querySelector(".ma").onclick = () => { lobbyAuto = false; paintLobby(); };
+    gate.querySelector(".back").onclick = () => paintGate();
+    gate.querySelector(".go").onclick = () => enter(BOSSES.indexOf(d), gateTier, { auto: lobbyAuto, allies });
   }
   window.addEventListener("pagehide", () => { if (!root.hidden) orient("portrait"); });
   // no fight during a duel: the 👹 button hides while one is asked, running or showing its result
@@ -17513,14 +17739,17 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   /* Hooks for IDLE-LINK's Party World Boss (spec 3.5). startParty and applyPartyState are stubs until that wave. */
   window.BOSS = {
     startSolo: o => enter(o && o.stageIdx, o && o.tier),
-    startParty: () => false,
+    // IDLE-PB 2 (IDLE-LINK) calls this from a lobby over Nearby; peers: [{ uid, name, cls, power }], played by the bot
+    // until applyPartyState carries their live moves
+    startParty: o => enter(o && o.stageIdx, o && o.tier, { auto: !(o && o.auto === false),
+      allies: (o && Array.isArray(o.peers) ? o.peers : []).slice(0, 3).map(p => ({ uid: p.uid, name: p.name, cls: p.cls, power: +p.power || 0 })) }),
     applyPartyState: () => {},
     exit,
     tiers: TIERS,
   };
   // for the console, a phone check and tests/boss.test.cjs
   window.SEEDBORN_BOSS = {
-    enter, exit, start, openGate, state: () => F, juice: JUICE, num, use,
+    enter, exit, start, openGate, lobby: () => { openGate(); paintLobby(); }, hurtAt: (i, n) => F && F.heroes[i] && hurtHero(n, F.heroes[i]), state: () => F, juice: JUICE, num, use,
     nums: () => NUMS.filter(n => n.on).map(n => ({ s: n.s, k: n.k })),
     hurt: n => F && hurtHero(n),
     bosses: () => BOSSES.map(b => ({ id: b.id, name: b.name, moves: b.moves.map(m => m[0]) })),
