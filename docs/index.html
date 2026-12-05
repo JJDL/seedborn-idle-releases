@@ -16419,6 +16419,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
 
   const W = 960, H = 540;              // the arena, in world units; scaled to fit the screen
   const HERO_R = 16, BOSS_R = 46;
+  const HERO_TOP = 84, BOSS_TOP = 170;   // highest each may stand: the sprites rise above their points, and the bars are up there
   const BOSS_NAME = "Bone Warden";
   const best = () => Math.max(1, IDLE.state.best | 0);
   // the worn weapon's power, so gear matters (owner's brief); falls back to the best floor if it cannot be read
@@ -16469,7 +16470,12 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   const dgeBtn = root.querySelector(".bx-dge"), atkBtn = root.querySelector(".bx-atk");
 
   /* ---------- fight state ---------- */
-  let F = null, raf = 0, last = 0, scale = 1, ox = 0, oy = 0;
+  let F = null, raf = 0, last = 0, scale = 1, ox = 0, oy = 0, vig = null, heroM = null;
+  // Sprites (0.20.1, owner: "Start the boss's look"): the same KayKit art as the idle run, through window.ART.
+  // The boss is a big skeleton warrior in a red pool (ART's Warden look); the hero is your own class.
+  const A = () => window.ART || null;
+  const BOSS_TYPE = { id: "boss" };
+  const HERO_ID = () => (A() ? A().heroOf(IDLE.state.seed) : "knight");
   const input = { mx: 0, my: 0, atk: false, stick: null, keys: new Set() };
 
   function newFight() {
@@ -16477,7 +16483,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     F = {
       t: 0, over: false,
       hero: { x: 200, y: H / 2, hp: 100, max: 100, fx: 1, fy: 0, dodge: 0, dodgeCd: 0, iframe: 0, atkCd: 0, hurt: 0 },
-      boss: { x: 720, y: H / 2, hp: 0, max: 0, act: 1.6, mode: "walk", vx: 0, vy: 0, dash: 0, hurt: 0 },
+      boss: { x: 720, y: H / 2 + 20, hp: 0, max: 0, act: 1.6, mode: "walk", vx: 0, vy: 0, dash: 0, hurt: 0 },
       dmg: 9 + 1.2 * b + 0.02 * pw,       // a hero hit grows with the best floor and the weapon; the boss's HP follows it
       gold: Math.round(150 + 30 * b + 0.1 * pw),  // so the fight stays ~45 s, and better gear pays more
       zones: [], shots: [], nums: [], hits: 0,
@@ -16522,8 +16528,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
 
   /* ---------- the step ---------- */
   function step(dt) {
-    if (F.over) return;
     F.t += dt;
+    if (F.over) { for (const n of F.nums) n.t += dt; return; }   // time runs on for the fall and the numbers
     const h = F.hero, B = F.boss;
 
     // hero movement: stick or keys; a dodge is a short fast dash with no damage taken
@@ -16539,7 +16545,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     let sp = 230;
     if (h.dodge > 0) { h.dodge -= dt; sp = 640; mx = h.fx; my = h.fy; }
     h.x = Math.max(HERO_R, Math.min(W - HERO_R, h.x + mx * sp * dt));
-    h.y = Math.max(HERO_R, Math.min(H - HERO_R, h.y + my * sp * dt));
+    h.y = Math.max(HERO_TOP, Math.min(H - 16, h.y + my * sp * dt));   // the sprite stands above its point: keep its head on screen
 
     // attack: a bolt at the boss while the button is held (or J / Enter)
     h.atkCd = Math.max(0, h.atkCd - dt);
@@ -16564,12 +16570,12 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     B.hurt = Math.max(0, B.hurt - dt);
     if (B.dash > 0) {
       B.dash -= dt; B.x += B.vx * dt; B.y += B.vy * dt;
-      B.x = Math.max(BOSS_R, Math.min(W - BOSS_R, B.x)); B.y = Math.max(BOSS_R, Math.min(H - BOSS_R, B.y));
+      B.x = Math.max(BOSS_R, Math.min(W - BOSS_R, B.x)); B.y = Math.max(BOSS_TOP, Math.min(H - 40, B.y));
     } else {
       B.act -= dt;
       if (B.mode === "walk") {
         const dx = h.x - B.x, dy = h.y - B.y, d = Math.hypot(dx, dy) || 1;
-        if (d > 130) { B.x += dx / d * 70 * dt; B.y += dy / d * 70 * dt; }
+        if (d > 130) { B.x += dx / d * 70 * dt; B.y = Math.max(BOSS_TOP, Math.min(H - 40, B.y + dy / d * 70 * dt)); }
       }
       if (B.act <= 0) {
         if (B.mode === "cast") { B.mode = "walk"; B.act = 0.9 * speedUp(); }
@@ -16604,13 +16610,19 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = "#0b0910"; g.fillRect(0, 0, cv.width, cv.height);
     g.setTransform(scale, 0, 0, scale, ox, oy);
-    // floor
-    const fl = g.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, W * 0.62);
-    fl.addColorStop(0, "#2b2438"); fl.addColorStop(1, "#15111d");
-    g.fillStyle = fl; g.fillRect(0, 0, W, H);
-    g.strokeStyle = "#ffffff10"; g.lineWidth = 1;
-    for (let x = 60; x < W; x += 60) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
-    for (let y = 60; y < H; y += 60) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+    // floor: the idle run's current stage picture (cover-fit), darkened at the edges; a plain floor until it loads
+    const im = A() && A().stageImage(A().stageId());
+    if (im) {
+      const k = Math.max(W / im.naturalWidth, H / im.naturalHeight);
+      g.drawImage(im, (W - im.naturalWidth * k) / 2, (H - im.naturalHeight * k) / 2, im.naturalWidth * k, im.naturalHeight * k);
+    } else {
+      g.fillStyle = "#211b2c"; g.fillRect(0, 0, W, H);
+    }
+    if (!vig) {
+      vig = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.62);
+      vig.addColorStop(0, "rgba(0,0,0,0.1)"); vig.addColorStop(1, "rgba(0,0,0,0.7)");
+    }
+    g.fillStyle = vig; g.fillRect(0, 0, W, H);
     g.strokeStyle = "#e8b13a55"; g.lineWidth = 4; g.strokeRect(2, 2, W - 4, H - 4);
 
     // red zones: a pale fill, a ring that grows to the edge as the strike nears, a bright rim
@@ -16631,27 +16643,34 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       g.restore();
     }
 
-    // boss
-    const B = F.boss;
-    g.fillStyle = "#0006"; g.beginPath(); g.ellipse(B.x, B.y + BOSS_R * 0.8, BOSS_R, BOSS_R * 0.35, 0, 0, 7); g.fill();
-    g.fillStyle = B.hurt > 0 ? "#fff" : B.mode === "cast" ? "#9b3b6a" : "#6d4a8c";
-    g.beginPath(); g.arc(B.x, B.y, BOSS_R, 0, 7); g.fill();
-    g.strokeStyle = "#e8dcc4"; g.lineWidth = 5; g.beginPath(); g.arc(B.x, B.y, BOSS_R - 4, 0, 7); g.stroke();
-    g.fillStyle = "#ffe9a8";                                 // eyes and crown
-    g.beginPath(); g.arc(B.x - 14, B.y - 8, 6, 0, 7); g.arc(B.x + 14, B.y - 8, 6, 0, 7); g.fill();
-    g.fillStyle = "#e8b13a"; g.beginPath();
-    g.moveTo(B.x - 26, B.y - BOSS_R + 4); g.lineTo(B.x - 26, B.y - BOSS_R - 18); g.lineTo(B.x - 13, B.y - BOSS_R - 6);
-    g.lineTo(B.x, B.y - BOSS_R - 22); g.lineTo(B.x + 13, B.y - BOSS_R - 6); g.lineTo(B.x + 26, B.y - BOSS_R - 18); g.lineTo(B.x + 26, B.y - BOSS_R + 4);
-    g.closePath(); g.fill();
-
-    // hero
-    const h = F.hero;
-    for (const s of F.shots) { g.fillStyle = "#9fe7ff"; g.beginPath(); g.arc(s.x, s.y, 5, 0, 7); g.fill(); }
-    g.globalAlpha = h.iframe > 0 && h.dodge <= 0 ? 0.55 + 0.45 * Math.sin(F.t * 40) : 1;
-    if (h.dodge > 0) { g.fillStyle = "#5ce1e655"; g.beginPath(); g.arc(h.x - h.fx * 18, h.y - h.fy * 18, HERO_R, 0, 7); g.fill(); }
-    g.fillStyle = h.hurt > 0 ? "#ff8a8a" : "#5ce1e6"; g.beginPath(); g.arc(h.x, h.y, HERO_R, 0, 7); g.fill();
-    g.fillStyle = "#fff"; g.beginPath(); g.arc(h.x + h.fx * 9, h.y + h.fy * 9, 4, 0, 7); g.fill();
-    g.globalAlpha = 1;
+    const B = F.boss, h = F.hero;
+    for (const sh of F.shots) {                 // bolts with a short tail
+      g.strokeStyle = "#9fe7ff88"; g.lineWidth = 4; g.beginPath(); g.moveTo(sh.x, sh.y); g.lineTo(sh.x - sh.vx * 0.025, sh.y - sh.vy * 0.025); g.stroke();
+      g.fillStyle = "#e6fbff"; g.beginPath(); g.arc(sh.x, sh.y, 4.5, 0, 7); g.fill();
+    }
+    const drawBoss = () => {
+      if (F.dead) { if (A() && A().death(g, F.dead, F.t - F.deadAt)) return; if (A()) return; }
+      B.r = BOSS_R; B.type = BOSS_TYPE; B.hit = B.hurt;
+      const toward = Math.atan2(h.y - B.y, h.x - B.x);
+      if (B.mode === "cast" && !F.over) {       // winding up: a pulsing ring at its feet
+        g.save(); g.globalAlpha = 0.5 + 0.3 * Math.sin(F.t * 14); g.strokeStyle = "#ff4d5e"; g.lineWidth = 4;
+        g.beginPath(); g.ellipse(B.x, B.y + BOSS_R * 0.7, BOSS_R * 1.45, BOSS_R * 0.62, 0, 0, 7); g.stroke(); g.restore();
+      }
+      if (A() && A().foe(g, B, F.t, toward)) return;
+      g.fillStyle = B.hurt > 0 ? "#fff" : "#6d4a8c"; g.beginPath(); g.arc(B.x, B.y, BOSS_R, 0, 7); g.fill();
+    };
+    const drawHero = () => {
+      g.save();
+      g.globalAlpha = h.iframe > 0 && h.dodge <= 0 ? 0.55 + 0.45 * Math.sin(F.t * 40) : 1;
+      if (h.dodge > 0) { g.globalAlpha = 0.35; g.fillStyle = "#5ce1e6"; g.beginPath(); g.ellipse(h.x - h.fx * 22, h.y + 10, 18, 7, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
+      if (h.hurt > 0) g.filter = "sepia(1) saturate(6) hue-rotate(-50deg)";
+      const aimAt = Math.atan2(B.y - h.y, B.x - h.x);
+      const ok = A() && A().hero(g, HERO_ID(), heroM, h.x, h.y - 6, F.t, 84, aimAt);
+      g.filter = "none";
+      if (!ok) { g.fillStyle = h.hurt > 0 ? "#ff8a8a" : "#5ce1e6"; g.beginPath(); g.arc(h.x, h.y, HERO_R, 0, 7); g.fill(); }
+      g.restore();
+    };
+    if (B.y < h.y) { drawBoss(); drawHero(); } else { drawHero(); drawBoss(); }   // the lower one is in front
 
     // floating numbers
     g.textAlign = "center";
@@ -16687,13 +16706,14 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   function frame(now) {
     if (!F) return;
     const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
-    step(dt); draw();
+    step(dt); if (A()) A().dt = dt; draw();
     raf = requestAnimationFrame(frame);
   }
 
   /* ---------- the end cards ---------- */
   function end(win) {
     F.over = true; input.atk = false;
+    if (win && A()) { F.dead = A().deathOf(F.boss, Math.atan2(F.hero.y - F.boss.y, F.hero.x - F.boss.x)); F.deadAt = F.t; }
     if (win) {
       try { VAULT.earn(F.gold); VAULT.save(); } catch (_) { VAULT.gold += F.gold; }
       sfx("coin");
@@ -16707,14 +16727,15 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       : `<h2>💀 Defeated</h2>${BOSS_NAME} had ${Math.ceil(100 * F.boss.hp / F.boss.max)}% HP left (${time}).<br>
          <small>Step out of the red zones before they fill. 💨 Dodge takes no damage.</small>
          <div><button class="go">🔄 Retry</button><button class="back">🎒 Back to idle</button></div>`;
-    card.hidden = false;
+    const me = F;
+    setTimeout(() => { if (F === me) card.hidden = false; }, win ? 900 : 500);   // let the fall (or the hit) be seen first
     card.querySelector(".go").onclick = () => start();
     card.querySelector(".back").onclick = () => exit();
   }
 
   /* ---------- enter / leave ---------- */
   function start() {
-    newFight(); card.hidden = true;
+    newFight(); card.hidden = true; heroM = A() ? A().mover() : null;
     input.mx = input.my = 0; input.atk = false; input.stick = null;
     last = performance.now();
     cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
