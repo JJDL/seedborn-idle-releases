@@ -1,0 +1,60 @@
+# Publishes a Seedborn Idle release when a build lands in dist/.
+#
+# The owner, 5 Dec 2026, picked this ("A, set up the GitHub Action"): the Claude session that builds the game may
+# push commits but may not create releases, so it pushes dist/seedborn-idle.apk and dist/version.json and this
+# workflow turns them into release v<versionName>, marked latest. The game's 📲 QR and its update check read
+# releases/latest/download/{seedborn-idle.apk,version.json}, so a release here is what phones see.
+#
+# Nothing is published unless the APK is Seedborn Idle, its versionCode and versionName match version.json, its
+# sha256 matches, it is signed with the shared debug key (phones can only update to the same key), and it is newer
+# than the release that is live now.
+name: publish
+
+on:
+  push:
+    paths: [dist/version.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      KEY_SHA1: 92c74edcb44e323f692630c56f8b958ee6b4b06d
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the build
+        id: v
+        run: |
+          set -euo pipefail
+          apk=dist/seedborn-idle.apk; vj=dist/version.json
+          code=$(jq -r .versionCode "$vj"); name=$(jq -r .versionName "$vj"); sha=$(jq -r .sha256 "$vj")
+          [[ "$code" =~ ^[0-9]+$ && "$name" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::bad version.json"; exit 1; }
+          [ "$(sha256sum "$apk" | cut -d' ' -f1)" = "$sha" ] || { echo "::error::sha256 differs from version.json"; exit 1; }
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          badge=$("$bt/aapt2" dump badging "$apk"); badge=${badge%%$'\n'*}
+          grep -q "package: name='com.jjdl.seedbornidle' versionCode='$code' versionName='$name'" <<<"$badge" \
+            || { echo "::error::APK is not Seedborn Idle $name ($code): $badge"; exit 1; }
+          certs=$("$bt/apksigner" verify --print-certs "$apk")
+          grep -qi "SHA-1 digest: $KEY_SHA1" <<<"$certs" || { echo "::error::not signed with the shared debug key"; exit 1; }
+          live=$(curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/version.json" | jq -r .versionCode || echo 0)
+          [ "$code" -gt "${live:-0}" ] || { echo "::error::$name ($code) is not newer than the live release ($live)"; exit 1; }
+          if gh release view "v$name" >/dev/null 2>&1; then echo "::error::release v$name already exists"; exit 1; fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"; echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Publish
+        run: |
+          set -euo pipefail
+          name=${{ steps.v.outputs.name }}; code=${{ steps.v.outputs.code }}
+          gh release create "v$name" dist/seedborn-idle.apk dist/version.json \
+            --target "$GITHUB_SHA" --latest --title "Seedborn Idle $name" \
+            --notes "Debug build $name (versionCode $code). Install: open seedborn-idle.apk on an Android 8+ phone and allow installs from your browser when Android asks. Already installed? Open the game: 📲 → Update."
+          echo "Published v$name: https://github.com/$GITHUB_REPOSITORY/releases/latest/download/seedborn-idle.apk" >> "$GITHUB_STEP_SUMMARY"
