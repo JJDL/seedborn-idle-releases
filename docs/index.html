@@ -14667,7 +14667,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   const cleanSrc = src => cleanWSrc(src);
   const REF = "f7bb7ce33e327b674bc684cada8e6f782ec6f3c8";
   const PARTY = {
-    members: new Map(),          // endpoint id -> { card, w, stale, since, stats, statsRaw }
+    members: new Map(),          // endpoint id -> { card, w, stale, since, stats, statsRaw, alt }; one entry per hero
     state: "off",
     detail: "",                  // with state "error": Nearby's own "<advertise|discover>:<code>:<name>"; with "denied": which permissions
     log: [],                     // what the link layer did, oldest first; tap the status line to read it
@@ -14754,11 +14754,22 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         const c = this.readCard(data);
         if (!c) { this.note(`ignored a message from ${id} that is not a hero card`); return; }
         if (c.id === (S.seed >>> 0)) { this.note(`ignored ${id}: it has this phone's own hero`); return; }
-        const prev = this.members.get(id), had = !!prev;
+        // One member per hero. A phone that restarts its radio (🔍 Find, or its screen coming back on) can reach us again
+        // under a new endpoint id while the old link is still open: the hero moves to the newest endpoint, and the old
+        // one is remembered (alt) so its later disconnect is not taken for the hero leaving.
+        let prev = this.members.get(id);
+        const moved = [];
+        for (const [other, m] of [...this.members]) {
+          if (other === id || m.card.id !== c.id) continue;
+          prev = prev || m; moved.push(other, ...(m.alt || [])); this.members.delete(other);
+        }
+        if (moved.length) this.note(`${c.name} came back as ${id} (was ${moved.join(", ")}): still one hero`);
+        const had = !!prev;
         // A card is sent again whenever it changes (a new weapon, a level): the member stays the same member, with the
         // time they joined and their last stats, rebuilt against the new weapon.
         const mem = { card: c, w: weaponFrom(c.id, c.src), stale: c.stale, since: prev ? prev.since : Date.now(),
-                      statsRaw: prev && !c.stale ? prev.statsRaw : null, stats: null };
+                      statsRaw: prev && !c.stale ? prev.statsRaw : null, stats: null,
+                      alt: new Set([...((prev && prev.alt) || []), ...moved].filter(x => x !== id)) };
         this.members.set(id, mem);
         if (mem.statsRaw) STATS.derive(mem);
         if (!had) this.note(`hero card from ${c.name}${c.stale ? " (other version, not joined)" : ""}`);
@@ -14770,6 +14781,16 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         this.syncAllies();
       } else if (type === "leave") {
         const m = this.members.get(id);
+        // An older link to a hero who is still here under another endpoint: nobody left.
+        if (!m) { for (const o of this.members.values()) if (o.alt && o.alt.delete(id)) { this.note(`old link ${id} to ${o.card.name} closed; still connected`); break; } }
+        // The newest link dropped but an older one is still open: the hero stays, on that one.
+        if (m && m.alt && m.alt.size) {
+          const next = m.alt.values().next().value;
+          m.alt.delete(next); this.members.delete(id); this.members.set(next, m);
+          this.note(`${m.card.name}: link ${id} closed, still connected as ${next}`);
+          this.syncAllies(); this.paint();
+          return;
+        }
         this.members.delete(id);
         if (m) log(`${m.card.name} left the party`);
         this.syncAllies();
