@@ -12075,6 +12075,9 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   const stashPrice = lv => 300 * 2 ** lv;
   { const vs = UPGRADES.find(u => u.id === "slots"); if (vs) vs.max = Math.max(vs.max, (BAG_MAX - VAULT.BASE_CAP) / 4); }
   const LUCK_START = 8;   // 0.16.0: a hero (new, or from an older save) starts 8 kill items into the Legendary count
+  // Read by load()'s cleaners, so defined before it. A drop number's ceiling (audit 5 Dec, F-11: it was 1e7, and the
+  // drop table skips numbers, ~3.4 per item); and the most accepted re-rolls an item keeps (see cleanM).
+  const N_MAX = 2147483647, M_MAX = 64;
   const S = load();
   function load() {
     let d = null;
@@ -12130,7 +12133,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     // p pants, f boots, o off-hand (inline: load() runs before the tables below exist)
     if (!x || typeof x !== "object" || typeof x.k !== "string" || x.k.length !== 1 || !"wrahscgbtpfo".includes(x.k) || !isU32(x.o)) return null;
     // sources: a drop; the starter (a weapon only); since 0.15.0 a set piece (never a weapon), bounded as a drop
-    const s = x.s && (x.s.k === "drop" || (x.s.k === "set" && x.k !== "w")) ? { k: x.s.k, n: whole(x.s.n, 1, 1e7), f: whole(x.s.f, 1, 500) }
+    const s = x.s && (x.s.k === "drop" || (x.s.k === "set" && x.k !== "w")) ? { k: x.s.k, n: whole(x.s.n, 1, N_MAX), f: whole(x.s.f, 1, 500) }
       : x.s && x.s.k === "starter" && x.k === "w" ? { k: "starter" } : null;
     if (!s) return null;
     const m = s.k !== "starter" ? cleanM(x.m) : [];
@@ -12256,12 +12259,27 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   const LOOT_V = 3;   // 2 (0.14.0): nine armor and off-hand kinds; 3 (0.15.0): set pieces. An older phone cannot rebuild either
   // Bounds shared by every record and weapon source: whole numbers clamped, at most 6 re-rolls of slot 0..5, ord 0..999.
   function whole(v, lo, hi) { v = Math.trunc(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : lo; }
-  function cleanM(m) { return Array.isArray(m) ? m.filter(Array.isArray).slice(0, 6).map(p => [whole(p[0], 0, 5), whole(p[1], 0, 999)]) : []; }
+  /* An item's accepted re-rolls, as the Mystic makes them: one property (the first re-roll's slot is the lock) and
+     ordinals that only rise (each is the item's paid re-roll count when it was rolled). Audit 5 Dec (F-07): anything
+     else, such as several re-rolled properties, is a forged record and is dropped. Until then this kept the first 6
+     entries, which silently changed any item whose re-roll was kept 7 or more times (F-07b, found checking F-07);
+     the doubling price keeps a real history far below M_MAX. */
+  function cleanM(m) {
+    if (!Array.isArray(m)) return [];
+    const out = [];
+    for (const p of m) {
+      if (!Array.isArray(p) || out.length >= M_MAX) continue;
+      const slot = whole(p[0], 0, 5), ord = whole(p[1], 0, 999);
+      if (out.length && (slot !== out[0][0] || ord <= out[out.length - 1][1])) continue;
+      out.push([slot, ord]);
+    }
+    return out;
+  }
   /* A weapon source as anyone states it (this phone's save, a Party card, a duel, a trade), cleaned one way: total,
      a drop's n and f clamped, o kept only as a u32, m only on a drop and bounded. Link play's cleanSrc calls this
      (inv.src), so cards, duels and trades can never drift apart. */
   function cleanWSrc(src) {
-    const out = src && src.k === "drop" ? { k: "drop", n: whole(src.n, 1, 1e7), f: whole(src.f, 1, 500) } : { k: "starter" };
+    const out = src && src.k === "drop" ? { k: "drop", n: whole(src.n, 1, N_MAX), f: whole(src.f, 1, 500) } : { k: "starter" };
     if (src && isU32(src.o)) out.o = src.o >>> 0;
     const m = out.k === "drop" && src ? cleanM(src.m) : [];
     if (m.length) out.m = m;
@@ -12655,6 +12673,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       if (!quiet) {
         if (G) { G.pileGold = (G.pileGold || 0) + g; const p = at || { x: G.px, y: G.py }; FX.gold.push({ x: p.x, y: p.y, n: g, t0: G.t }); }
         SOUND.fx("coin"); hint("common");
+        save();   // audit 5 Dec (F-02): the pity counts moved; a run killed mid-way keeps them
       }
       return { it, w: it.w, pw: it.score, better: false, sold: it, gold: g };
     }
@@ -12684,6 +12703,9 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         else if (better) feel("happy", 2.2, anyOf(["Ooh, an upgrade!", "Shiny! Mine now!", "Better than mine!"]));
       }
       if (G) { const p = at || { x: G.px, y: G.py }; FX.loot.push({ x: p.x, y: Math.max(60, p.y - 30), base: it.w ? it.w.base.id : null, img: it.j ? INV.jewelIcon(rec.k, tone(it), it.el) : null, tier: tone(it), t0: G.t }); }
+      // Audit 5 Dec (F-02): saved when it drops. It used to wait for the run's end (or a 🎒 action), so a run the
+      // phone killed lost its drops. A quiet drop (time away) is saved by its caller, once for the whole night.
+      save();
     }
     return { it, w: it.w, pw: it.score, better, sold };
   }
@@ -13179,7 +13201,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     armor: "🪖 🦺 Armor adds life, armour, speed or crits · 13 slots in 🎒 · from your next run",
     full: "🎒 Bag full · the weakest item was sold to make room for the new one · 🛡 Legendary+ is kept",
     stash: "🏦 The stash keeps items safe: nothing in it is ever sold by itself",
-    weaker: "💰 Sell weaker keeps the best weapon, ring and amulet and sells the rest",
+    weaker: "💰 Sell weaker sells bag items weaker than your best for their slot (two rings) · 🛡, 🔮 re-rolled and set pieces stay",
     gamble: "🎲 Gold buys mystery items here · the deeper your 🏆, the better the odds",
     set: "📖 A set piece! Wear 2, 4 or all 6 of one set for its bonuses · 📖 in 🎒 shows them all",
     sets: "📖 Set bonus on! It counts from your next run · all 6 of a set lends you its element's aura",
@@ -14528,6 +14550,15 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       room: () => Math.max(0, INV.cap() - S.bag.length),
       // In the bag and not on offer: link play's cheap check (no rebuild of every item).
       has: id => S.bag.some(r => recId(r) === id) && !INV.onHold(id),
+      /* Audit 5 Dec (F-12): a trade that completes late (the link dropped after the friend accepted) must still take
+         the item, wherever it went since: the bag, the stash, or a worn slot (never the weapon slot, which cannot be
+         empty). Like take: removed, its hold cleared, saved; a copy of the record, or null if this hero has no such item. */
+      reclaim(id) {
+        const out = rec => { delete S.holds[id]; if (INV.sel === id) INV.sel = null; save(); INV.changed(); return copyRec(rec); };
+        for (const a of [S.bag, S.stash]) { const i = a.findIndex(r => recId(r) === id); if (i >= 0) return out(a.splice(i, 1)[0]); }
+        for (const sl of SLOTS) if (sl.f && S[sl.f] && recId(S[sl.f]) === id) { const rec = S[sl.f]; S[sl.f] = null; return out(rec); }
+        return null;
+      },
       take(id) {
         const i = S.bag.findIndex(r => recId(r) === id); if (i < 0) return null;
         const [rec] = S.bag.splice(i, 1);
@@ -16039,13 +16070,19 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   /* ---------- what this phone knows ---------- */
   const N = { uid: "", code: null, friends: [], duels: new Map(), names: {}, loaded: false, note: "", working: false };
   const myName = () => I.heroName(S.seed).slice(0, 24);
-  /* A weapon source in a stored duel. Firestore cannot hold a list of lists, so the re-rolls ([[slot, ordinal], ...])
-     are stored as whole numbers, slot * 1000 + ordinal, and turned back on reading. Everything read goes through
-     the app's one cleaner afterwards, so a stored source is treated exactly like one from a Party card. */
-  const toDoc = src => { const o = { ...src }; if (Array.isArray(src.m)) o.m = src.m.map(p => p[0] * 1000 + p[1]); return o; };
+  /* A weapon source in a stored duel. The re-rolls ([[slot, ordinal], ...], all on one slot as the Mystic makes them)
+     are stored as one string, "<slot>:<ord>,<ord>,...": Firestore rules cannot loop over a list to check up to 64
+     of them, but can check a string's pattern. Everything read goes through the app's one cleaner afterwards, so a
+     stored source is treated exactly like one from a Party card. */
+  const toDoc = src => {
+    const o = { ...src };
+    if (Array.isArray(src.m) && src.m.length) o.m = `${src.m[0][0]}:${src.m.map(p => p[1]).join(",")}`; else delete o.m;
+    return o;
+  };
   const fromDoc = src => {
     const o = src && typeof src === "object" ? { ...src } : {};
-    if (Array.isArray(o.m)) o.m = o.m.filter(Number.isInteger).map(v => [Math.floor(v / 1000), v % 1000]); else delete o.m;
+    const hit = typeof o.m === "string" && /^([0-5]):([0-9,]+)$/.exec(o.m);
+    if (hit) o.m = hit[2].split(",").filter(Boolean).map(x => [+hit[1], +x]); else delete o.m;
     return H.cleanSrc(o);
   };
   const myEntry = () => ({ id: S.seed >>> 0, lv: Math.min(9999, Math.max(1, H.heroLevel())), src: toDoc(H.mySrc()) });
@@ -16170,9 +16207,12 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       const iAmA = d.from === N.uid, mineKey = iAmA ? "codeA" : "codeB", theirKey = iAmA ? "codeB" : "codeA";
       if (d[mineKey]) continue;       // shown here already
       const mine = iAmA ? d.a : d.b, theirs = iAmA ? d.b : d.a, seed = seedOf(id, d);
-      // Not showable here: made on other rules, by an earlier hero of this account, or malformed. It stays until
-      // the rules let either side clear it (a week after the answer).
-      if (!sameBuild(d) || seed === null || !entryOk(mine) || !entryOk(theirs) || mine.id !== (S.seed >>> 0)) continue;
+      // Not showable here: made on other rules, or malformed. It stays until the rules let either side clear it (a
+      // week after the answer).
+      if (!sameBuild(d) || seed === null || !entryOk(mine) || !entryOk(theirs)) continue;
+      // Fought by an earlier hero of this account (the hero was reset): not this hero's to show or count, but left
+      // unanswered it would block the pair from duelling for a week (audit F-14). Its code is written quietly.
+      if (mine.id !== (S.seed >>> 0)) { quietCode(id, d, mineKey, seed, mine, theirs); continue; }
       showing = true;
       panel.hidden = true;
       setTimeout(() => {
@@ -16198,6 +16238,21 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       }, 60);
       return;
     }
+  }
+
+  /* The duel code this side would show, computed without showing anything: both runs from the stored entries, then
+     the code exactly as DUEL.result makes it (both digests, the smaller hero id first), so the friend's phone sees the
+     same code and the document clears once both are in. internet/net.test.cjs holds the two formulas together. */
+  function quietCode(id, d, mineKey, seed, mine, theirs) {
+    if (d.quieting) return;
+    d.quieting = true;
+    const me = H.computed(() => I.duelOf(seed, mine.id, fromDoc(mine.src))), th = H.computed(() => I.duelOf(seed, theirs.id, fromDoc(theirs.src)));
+    if (!me.r || me.r.error || !th.r || th.r.error) { d.quieting = false; return; }
+    const first = (mine.id >>> 0) < (theirs.id >>> 0);
+    const code = shortCode(xmur3(`duel:${seed}:${first ? me.r.digest : th.r.digest}:${first ? th.r.digest : me.r.digest}`)()).slice(-5);
+    op({ op: "update", path: "idleDuels/" + id, data: { [mineKey]: code } })
+      .then(() => { d[mineKey] = code; settle(); }, () => {})
+      .then(() => { d.quieting = false; });
   }
 
   /* ---------- the screen ---------- */
@@ -16281,8 +16336,11 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     paint();
     setTimeout(() => H.hint("friends"), 30000);
     try { NetBridge.start(); } catch (_) {}
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
-    setInterval(() => { if (!document.hidden) refresh(); }, REFRESH_MS);
+    // Coming back to the screen refreshes, but at most once a minute (audit F-21): a lock screen wakes often.
+    let lastAuto = 0;
+    const autoRefresh = () => { if (document.hidden || Date.now() - lastAuto < 60000) return; lastAuto = Date.now(); refresh(); };
+    document.addEventListener("visibilitychange", autoRefresh);
+    setInterval(autoRefresh, REFRESH_MS);
   }
 })();
 </script>
