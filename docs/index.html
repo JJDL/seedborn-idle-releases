@@ -10988,6 +10988,8 @@ body { overscroll-behavior: none; user-select: none; -webkit-user-select: none; 
 .ix-clock { text-align: center; margin-top: 4vh; opacity: .9; }
 .ix-time { font-size: clamp(56px, 20vw, 96px); font-weight: 300; line-height: 1; letter-spacing: -1px; }
 .ix-date { font-size: 15px; opacity: .8; margin-top: 4px; }
+.ix-batt { font-size: 14px; opacity: .85; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.ix-batt.low { color: #ff8a7a; opacity: 1; }
 
 .ix-loot { position: absolute; right: 10px; top: 36%; width: min(62vw, 270px);
   background: linear-gradient(#1d1830f2, #120f1ef2); border: 2px solid currentColor; border-radius: 10px;
@@ -12226,7 +12228,30 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       tier: Math.max(0, Math.min(10, d.tier | 0)), maxTier: Math.max(0, Math.min(10, d.maxTier | 0)),
       bossCleared: Object.fromEntries(Object.entries(d.bossCleared && typeof d.bossCleared === "object" ? d.bossCleared : {})
         .filter(([k, v]) => /^[a-z]{1,12}:\d{1,2}$/.test(k) && v === true).slice(0, 60)),
+      run: cleanRun(d.run),
     };
+  }
+  /* The run in progress (owner 5 Dec: "make updating not lose current level or stage" and "closing the app should be
+     able to continue from which level/stage you stopped"). A Seedborn run lives only in memory, so every boot used to
+     start a new one on floor 1 at level 1. The save now keeps where the run stands: its number (which seeds it), the
+     floor, level and XP, the perks in the order they were taken, life, kills and Momentum. newRun() rebuilds it at the
+     start of that floor. null = no run to pick up (none yet, or the hero had just fallen). */
+  function cleanRun(r) {
+    if (!r || typeof r !== "object" || r.v !== 1) return null;
+    const ids = new Set(PERKS.map(p => p.id));
+    const picks = Array.isArray(r.picks) ? r.picks.filter(id => ids.has(id)).slice(0, 300) : [];
+    const w = r.w | 0, lv = r.lv | 0, n = r.n | 0;
+    if (w < 1 || w > 9999 || lv < 1 || lv > 999 || n < 1) return null;
+    return { v: 1, n, w, lv, xp: Math.max(0, Math.min(1e6, +r.xp || 0)), picks,
+      hp: Math.max(0.05, Math.min(1, +r.hp || 1)), k: Math.max(0, Math.min(1e7, r.k | 0)), mw: Math.max(0, Math.min(30, r.mw | 0)) };
+  }
+  // where the idle run stands now, for the save; null while there is no live run, undefined while G is not the idle
+  // run (a duel's sim borrows G and gives it back), which leaves the saved one alone
+  function runNow() {
+    if (!G || G.dead) return null;
+    if (G.watch || !G.picks) return undefined;
+    return { v: 1, n: S.runs, w: G.wave, lv: G.level, xp: Math.round(G.xp), picks: G.picks.slice(),
+      hp: +(G.hp / G.hpMax).toFixed(3), k: G.kills, mw: G.momentumWaves | 0 };
   }
   /* An item record, from this phone's own save or from another phone, cleaned to its shape: either something itemOf
      can rebuild, or null. Unknown fields are dropped; numbers are clamped as cleanSrc clamps a weapon source. */
@@ -12246,6 +12271,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   function cleanWorn(x, k) { const r = cleanRec(x); return r && r.k === k ? (r.u = 0, r) : null; }   // a worn piece is never unidentified
   function save() {
     S.lastSeen = Date.now();
+    const r = runNow(); if (r !== undefined) S.run = r;
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) {}
   }
 
@@ -12945,9 +12971,9 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   const HAND_STEPS = 30, MOVE_KEYS = ["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"];
   const steering = () => input.active || MOVE_KEYS.some(k => keys.has(k));
 
-  function newRun() {
+  function newRun(resume) {
     const w = equipped();
-    S.runs++;
+    if (resume) S.runs = Math.max(S.runs, resume.n); else S.runs++;
     const roster = MERCS.roster = PARTY.roster();
     runH = 0; fit();
     startWithGear(w, (S.seed ^ Math.imul(S.runs, 0x85EBCA6B)) >>> 0);   // headless: no Seedborn screens, stats or gold; ring and amulet in
@@ -12956,14 +12982,31 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     G.allies.forEach((a, i) => { const r = roster[i]; if (r) { a.uid = r.uid; a.cls = r.cls; } });
     G.rec = null;
     G.partied = MERCS.roster.length > 0;
-    G.handSteps = 0; G.hand = false;
+    G.handSteps = 0; G.hand = false; G.picks = [];
     MERCS.roster = [];
-    lastWave = 1; runStart = G.t; lastLv = 1; lastHp = G.hp;
+    if (resume) pickUp(resume);
+    lastWave = G.wave; runStart = G.t; lastLv = G.level; lastHp = G.hp;
     FX.loot = []; FX.dead = []; FX.seen = new Set(); FX.gold = [];
     SOUND.mood(PARTY.members.size ? "party" : "calm");
+    if (resume) { feel("happy", 2.2, `Back on floor ${G.wave}!`); log(`Run ${S.runs} goes on — floor ${G.wave}, Lv ${G.level}`); save(); return; }
     if (S.runs > 1) { SOUND.say("rise"); feel("happy", 2.2, anyOf(["Let's go again!", "Up I get!", "Okay, round two!"])); }
     log(`Run ${S.runs} — ${w.name}`);
     save();
+  }
+
+  // Rebuilds a saved run on the fresh one newRun() just started: the same perks in the same order (some, like Split
+  // Shot, depend on what came before), then the level, XP, floor, kills, Momentum and life. The floor starts over.
+  function pickUp(r) {
+    for (const id of r.picks) {
+      const p = PERKS.find(q => q.id === id);
+      if (p && (G.perks[id] || 0) < p.max) { takePerk(p); G.picks.push(id); }
+    }
+    G.level = r.lv; G.xp = Math.min(r.xp, xpNeed(r.lv) - 1); G.xpNext = xpNeed(r.lv); G.pendingLevels = 0;
+    G.kills = r.k;
+    if (G.momentum) while (G.momentumWaves < r.mw) { G.stats.dmg *= 1.02; G.momentumWaves++; }
+    G.wave = r.w; G.foes.length = 0; queueWave();
+    G.hp = Math.max(1, Math.min(G.hpMax, Math.round(r.hp * G.hpMax)));
+    G.resumed = true;   // a picked-up run has no true length, so it stays out of the time-away estimate
   }
 
   function endOfRun() {
@@ -12976,7 +13019,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     SOUND.fx("fall");
     if (wave > S.best) { if (S.best) { setTimeout(() => SOUND.say("record"), 700); setTimeout(() => feel("ecstatic", 3.5, "A new record! Floor " + wave + "!"), 900); } S.best = wave; log(`New record: floor ${wave}`); }
     // The time-away estimate is what the hero earns alone, so a run you steered is left out of it.
-    if (!G.hand && !G.helped) { S.hist.push({ s: Math.round(secs), g: gold + piles, w: wave, k: kills }); S.hist = S.hist.slice(-12); }
+    if (!G.hand && !G.helped && !G.resumed) { S.hist.push({ s: Math.round(secs), g: gold + piles, w: wave, k: kills }); S.hist = S.hist.slice(-12); }
     log(`Fell on floor ${wave} · ${kills} kills · +${fmt(gold + piles)} gold${G.hand ? " · steered" : G.helped ? " · helped" : ""}`);
     drop(wave, false, null, "end");
     autoUpgrade();
@@ -12996,7 +13039,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       acc -= STEP;
       if (G.pendingLevels > 0) {
         const o = draftPerks(3);
-        if (o.length) takePerk(autoPickPerk(o));
+        if (o.length) { const pk = autoPickPerk(o); takePerk(pk); G.picks.push(pk.id); }
         G.pendingLevels--; G.paused = false;
         continue;
       }
@@ -13105,6 +13148,36 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     ctx.fillStyle = "#fff"; ctx.globalAlpha = 0.85;
     ctx.beginPath(); ctx.arc(x, y, 1.6, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
   }
+  /* ---------- 🔋 the battery beside the lock-screen clock ----------
+     Owner 6 Dec: "also show battery percentage on the lockscreen game". The app reads it through LockBridge.battery();
+     a browser that has navigator.getBattery() uses that; anything else shows nothing. Read at most every 20 s. */
+  const BATT = {
+    pct: -1, chg: false, at: -1e9, web: null,
+    read() {
+      const lb = window.LockBridge;
+      if (lb && typeof lb.battery === "function") {
+        const m = /^(\d{1,3}),([01])$/.exec(String(lb.battery() || ""));
+        if (m) { this.pct = Math.min(100, +m[1]); this.chg = m[2] === "1"; } else this.pct = -1;
+        return;
+      }
+      if (this.web) { this.pct = Math.round(this.web.level * 100); this.chg = !!this.web.charging; return; }
+      if (this.web === null && navigator.getBattery) {
+        this.web = false;
+        navigator.getBattery().then(b => { this.web = b; this.at = -1e9; }, () => {});
+      }
+    },
+    paint() {
+      const now = performance.now();
+      if (now - this.at > 20000) { this.at = now; try { this.read(); } catch (_) { this.pct = -1; } }
+      const e = el.batt; if (!e) return;
+      const show = this.pct >= 0;
+      if (e.hidden === show) e.hidden = !show;
+      if (!show) return;
+      const txt = `${this.chg ? "⚡" : this.pct <= 15 ? "🪫" : "🔋"} ${this.pct}%`;
+      if (e.textContent !== txt) { e.textContent = txt; e.classList.toggle("low", this.pct <= 15 && !this.chg); }
+    },
+  };
+
   /* ---------- stages ----------
      The owner, 4 Dec: "there's a stage for everything, and then whenever a warden or a boss is killed, the stage
      would change", with its own monsters, looping "like a screensaver" whose pace is how fast the hero kills
@@ -13232,7 +13305,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     <div class="ix-plog" hidden></div>
     <div class="ix-duel" hidden></div>
     <div class="ix-ask" hidden></div>
-    <div class="ix-clock"><div class="ix-time">--:--</div><div class="ix-date"></div></div>
+    <div class="ix-clock"><div class="ix-time">--:--</div><div class="ix-batt" hidden></div><div class="ix-date"></div></div>
     <div class="ix-loot" hidden></div>
     <div class="ix-away" hidden></div>
     <div class="ix-unlock" aria-label="Swipe up to unlock"><i></i><i></i><span></span></div>
@@ -13251,7 +13324,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   const q = s => root.querySelector(s);
   const el = {
     lv: q(".ix-lv"), gold: q(".ix-gold"), best: q(".ix-best"), port: q(".ix-port canvas"),
-    time: q(".ix-time"), date: q(".ix-date"), loot: q(".ix-loot"), away: q(".ix-away"),
+    time: q(".ix-time"), batt: q(".ix-batt"), date: q(".ix-date"), loot: q(".ix-loot"), away: q(".ix-away"),
     floor: q(".ix-floor"), kills: q(".ix-kills"), plv: q(".ix-plv"), hp: q(".ix-hp i"), hpn: q(".ix-hpn"),
     weapon: q(".ix-weapon"), log: q(".ix-log"), fl: q(".ix-fl b"), kl: q(".ix-kl b"), help: q(".ix-help"), guide: q(".ix-guide"), speed: q(".ix-speed"),
     name: q(".ix-name"), party: q(".ix-party"), lock: q(".ix-lock"), get: q(".ix-get"), stage: q(".ix-stage"), say: q(".ix-say"), portBox: q(".ix-port"), pstat: q(".ix-pstat"), pmem: q(".ix-pmem"),
@@ -14787,6 +14860,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     const d = new Date();
     el.time.textContent = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/i, "");
     el.date.textContent = d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
+    BATT.paint();
     el.lv.textContent = heroLevel();
     el.gold.textContent = fmt(VAULT.gold);
     if (!invEl.hidden && VAULT.gold !== INV.shown) { INV.shown = VAULT.gold; INV.tick(); }
@@ -16222,7 +16296,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     sets: { SETS, SET_P, setFor, setBonus, setOwned, maybeSet, beams: () => FX.loot },
     drops: { LUCK, LUCK_START, ITEM_P, chooseDrop, tierAt, luckHz, made: () => dropsMade },
     // for net.js (internet duels), which lives in its own file: the few inner things it needs, and nothing it could use to move gold
-    newRun, hooks: { log, feel, caption, hint, cleanSrc, heroLevel, computed, ref: REF, wall: WALL, mySrc: () => DUEL.mySrc(), vibe } };   // console hooks for testing
+    newRun, hooks: { cleanRun, batt: BATT, log, feel, caption, hint, cleanSrc, heroLevel, computed, ref: REF, wall: WALL, mySrc: () => DUEL.mySrc(), vibe } };   // console hooks for testing
 
   settleAway();
   ART.setStage(stageAt(S.stage));
@@ -16231,7 +16305,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   else if (S.party) PARTY.start(); else PARTY.paint();
   LOCK.paint();
   if (!WALL) setTimeout(LOCK.firstAsk, 8000);
-  newRun();
+  newRun(S.run);
   if (!localStorage.getItem(KEY + ".handTold")) {
     try { localStorage.setItem(KEY + ".handTold", "1"); } catch (_) {}
     hint("steer");
