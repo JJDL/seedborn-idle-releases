@@ -1,0 +1,360 @@
+{
+ "source": "KayKit Character Packs: Adventurers 1.0 and Skeletons 1.0, CC0, Kay Lousberg (kaylousberg.com)",
+ "sheets": {
+  "knight": {
+   "file": "knight.webp",
+   "size": 172,
+   "cols": 16,
+   "anchor": [
+    86,
+    104.2575471993126
+   ],
+   "clips": {
+    "run": {
+     "row": 0,
+     "frames": 16,
+     "fps": 10
+    },
+    "idle": {
+     "row": 8,
+     "frames": 4,
+     "fps": 10
+    },
+    "death": {
+     "row": 16,
+     "frames": 6,
+     "fps": 12
+    }
+   },
+   "scale": 1.8
+  },
+  "barbarian": {
+   "file": "barbarian.webp",
+   "size": 172,
+   "cols": 16,
+   "anchor": [
+    86,
+    104.2575471993126
+   ],
+   "clips": {
+    "run": {
+     "row": 0,
+     "frames": 16,
+     "fps": 10
+    },
+    "idle": {
+     "row": 8,
+     "frames": 4,
+     "fps": 10
+    },
+    "death": {
+     "row": 16,
+     "frames": 6,
+     "fps": 12
+    }
+   },
+   "scale": 1.8
+  },
+  "mage": {
+   "file": "mage.webp",
+   "size": 172,
+   "cols": 16,
+   "anchor": [
+    86,
+    104.2575471993126
+   ],
+   "clips": {
+    "run": {
+     "row": 0,
+     "frames": 16,
+     "fps": 10
+    },
+    "idle": {
+     "row": 8,
+     "frames": 4,
+     "fps": 10
+    },
+    "death": {
+     "row": 16,
+     "frames": 6,
+     "fps": 12
+    }
+   },
+   "scale": 1.8
+  },
+  "rogue": {
+   "file": "rogue.webp",
+   "size": 172,
+   "cols": 16,
+   "anchor": [
+    86,
+    104.2575471993126
+   ],
+   "clips": {
+    "run": {
+     "row": 0,
+     "frames": 16,
+     "fps": 10
+    },
+    "idle": {
+     "row": 8,
+     "frames": 4,
+     "fps": 10
+    },
+    "death": {
+     "row": 16,
+     "frames": 6,
+     "fps": 12
+    }
+   },
+   "scale": 1.8
+  },
+  "hooded": {
+   "file": "hooded.webp",
+   "size": 172,
+   "cols": 16,
+   "anchor": [
+    86,
+    104.2575471993126
+   ],
+   "clips": {
+    "run": {
+     "row": 0,
+     "frames": 16,
+     "fps": 10
+    },
+    "idle": {
+     "row": 8,
+     "frames": 4,
+     "fps": 10
+    },
+    "death": {
+     "row": 16,
+     "frames": 6,
+     "fps": 12
+    }
+   },
+   "scale": 1.8
+  },
+  "minion": {
+   "file": "minion.webp",
+   "size": 144,
+   "cols": 12,
+   "anchor": [
+    72,
+    87.28538835291288
+   ],
+   "clips": {
+    "walk": {
+     "row": 0,
+     "frames": 12,
+     "fps": 10
+    },
+    "death": {
+     "row": 8,
+     "frames": 7,
+     "fps": 12
+    }
+   },
+   "scale": 1.8
+  },
+  "warrior": {
+   "file": "warrior.webp",
+   "size": 144,
+   "cols": 12,
+   "anchor": [
+    72,
+    87.28538835291288
+   ],
+   "clips": {
+    "walk": {
+     "row": 0,
+     "frames": 12,
+     "fps": 10
+    },
+    "death": {
+     "row": 8,
+     "frames": 7,
+     "fps": 12
+    }
+   },
+   "scale": 1.8
+  },
+  "skmage": {
+   "file": "skmage.webp",
+   "size": 144,
+   "cols": 12,
+   "anchor": [
+    72,
+    87.28538835291288
+   ],
+   "clips": {
+    "walk": {
+     "row": 0,
+     "frames": 12,
+     "fps": 10
+    },
+    "death": {
+     "row": 8,
+     "frames": 7,
+     "fps": 12
+    }
+   },
+   "scale": 1.8
+  },
+  "skrogue": {
+   "file": "skrogue.webp",
+   "size": 144,
+   "cols": 12,
+   "anchor": [
+    72,
+    87.28538835291288
+   ],
+   "clips": {
+    "walk": {
+     "row": 0,
+     "frames": 12,
+     "fps": 10
+    },
+    "death": {
+     "row": 8,
+     "frames": 7,
+     "fps": 12
+    }
+   },
+   "scale": 1.8
+  }
+ },
+ "icons": {
+  "Repeater": "icon-repeater.webp",
+  "Scattergun": "icon-scattergun.webp",
+  "Railspike": "icon-railspike.webp",
+  "Arcthrower": "icon-arcthrower.webp",
+  "Flakcannon": "icon-flakcannon.webp",
+  "Lance": "icon-lance.webp",
+  "Orbiter": "icon-orbiter.webp",
+  "Sidearm": "icon-sidearm.webp"
+ },
+ "portraits": {
+  "knight": {
+   "file": "face-knight.webp",
+   "size": 160,
+   "eyes": [
+    [
+     54,
+     72
+    ],
+    [
+     98,
+     72
+    ]
+   ],
+   "mouth": [
+    76,
+    93
+   ],
+   "skin": [
+    "#d7a786",
+    "#d2a383",
+    "#c19476",
+    "#997258"
+   ]
+  },
+  "barbarian": {
+   "file": "face-barbarian.webp",
+   "size": 160,
+   "eyes": [
+    [
+     54,
+     72
+    ],
+    [
+     98,
+     72
+    ]
+   ],
+   "mouth": [
+    76,
+    93
+   ],
+   "skin": [
+    "#e9ad88",
+    "#fdd0a5",
+    "#eaaf88",
+    "#b28162"
+   ]
+  },
+  "mage": {
+   "file": "face-mage.webp",
+   "size": 160,
+   "eyes": [
+    [
+     54,
+     72
+    ],
+    [
+     98,
+     72
+    ]
+   ],
+   "mouth": [
+    76,
+    93
+   ],
+   "skin": [
+    "#ddab89",
+    "#daa987",
+    "#ca9c7b",
+    "#a0785c"
+   ]
+  },
+  "rogue": {
+   "file": "face-rogue.webp",
+   "size": 160,
+   "eyes": [
+    [
+     54,
+     72
+    ],
+    [
+     98,
+     72
+    ]
+   ],
+   "mouth": [
+    76,
+    93
+   ],
+   "skin": [
+    "#d7a07d",
+    "#dba684",
+    "#ca9877",
+    "#a67a5d"
+   ]
+  },
+  "hooded": {
+   "file": "face-hooded.webp",
+   "size": 160,
+   "eyes": [
+    [
+     54,
+     72
+    ],
+    [
+     98,
+     72
+    ]
+   ],
+   "mouth": [
+    76,
+    93
+   ],
+   "skin": [
+    "#df9c74",
+    "#d8956f",
+    "#c78864",
+    "#a16c4d"
+   ]
+  }
+ }
+}

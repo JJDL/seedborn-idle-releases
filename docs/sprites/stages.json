@@ -1,0 +1,34 @@
+{
+ "unitsWide": 16,
+ "unitsDeep": 36,
+ "pxPerUnit": 56,
+ "elevation": 52,
+ "source": "KayKit Dungeon Remastered 1.0 and Halloween Bits 1.0, CC0, Kay Lousberg (kaylousberg.com)",
+ "stages": [
+  {
+   "id": "crypt",
+   "name": "The Crypt Halls",
+   "file": "stage-crypt.webp"
+  },
+  {
+   "id": "graveyard",
+   "name": "Whispering Graveyard",
+   "file": "stage-graveyard.webp"
+  },
+  {
+   "id": "meadhall",
+   "name": "The Mead Hall",
+   "file": "stage-meadhall.webp"
+  },
+  {
+   "id": "hollow",
+   "name": "Pumpkin Hollow",
+   "file": "stage-hollow.webp"
+  },
+  {
+   "id": "frost",
+   "name": "The Frost Vault",
+   "file": "stage-frost.webp"
+  }
+ ]
+}
