@@ -12256,8 +12256,10 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   /* LOOT_V: the item rules' version. Anything that changes what a record rebuilds into (weapon rolls, the ring and
      amulet tables, the re-roll stream) must bump it. Link play puts it in the Party card and on every trade message,
      so two builds that would rebuild one record into two different items never party, duel or trade. */
-  const LOOT_V = 3;   // 2 (0.14.0): nine armor and off-hand kinds; 3 (0.15.0): set pieces. An older phone cannot rebuild either
-  // Bounds shared by every record and weapon source: whole numbers clamped, at most 6 re-rolls of slot 0..5, ord 0..999.
+  const LOOT_V = 4;   // 2 (0.14.0): nine armor and off-hand kinds; 3 (0.15.0): set pieces. An older phone cannot rebuild either
+  // 4 (audit, 5 Dec): re-roll histories keep the Mystic's rule (one slot, rising ordinals, up to 64) instead of 6
+  // entries, and drop numbers go to 2147483647. A 3 phone would rebuild such items differently, so they do not trade.
+  // Bounds shared by every record and weapon source: whole numbers clamped; re-rolls by cleanM (one slot 0..5, ord 0..999).
   function whole(v, lo, hi) { v = Math.trunc(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : lo; }
   /* An item's accepted re-rolls, as the Mystic makes them: one property (the first re-roll's slot is the lock) and
      ordinals that only rise (each is the item's paid re-roll count when it was rolled). Audit 5 Dec (F-07): anything
@@ -12881,6 +12883,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     requestAnimationFrame(frame);
     const dt = Math.min((now - prev) / 1000, 0.25);
     prev = now;
+    if (window.SEEDBORN_PAUSED) return;   // the boss fight (web/boss.js) holds the idle run while it is up
     if (!G || G.dead) { if (G && G.dead && !G.idleEnded) { G.idleEnded = true; setTimeout(endOfRun, 900); } if (G) draw(); paintHud(); return; }
     acc += dt * S.speed;
     while (acc >= STEP && G && !G.dead) {
@@ -14743,6 +14746,9 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       if (typeof txt !== "string" || txt.length > MSG_MAX) return;
       let msg; try { msg = JSON.parse(txt); } catch (_) { return; }
       if (!msg || typeof msg !== "object" || typeof msg.t !== "string") return;
+      // A hero reachable on two links (see "One member per hero" below) may send on the older one: the message is
+      // theirs all the same, under the key the party knows them by (audit F-25).
+      from = this.resolve(from) || from;
       if (msg.t === "stats") STATS.receive(from, msg);
       else if (msg.t === "trade" || msg.t.startsWith("trade-")) TRADE.receive(from, msg); else DUEL.receive(from, msg);
     },
@@ -14794,12 +14800,12 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
           if (other === id || m.card.id !== c.id) continue;
           prev = prev || m; moved.push(other, ...(m.alt || [])); this.members.delete(other);
         }
-        if (moved.length) this.note(`${c.name} came back as ${id} (was ${moved.join(", ")}): still one hero`);
+        if (moved.length) { this.note(`${c.name} came back as ${id} (was ${moved.join(", ")}): still one hero`); DUEL.rekey(moved, id); TRADE.rekey(moved, id); }
         const had = !!prev;
         // A card is sent again whenever it changes (a new weapon, a level): the member stays the same member, with the
         // time they joined and their last stats, rebuilt against the new weapon.
         const mem = { card: c, w: weaponFrom(c.id, c.src), stale: c.stale, since: prev ? prev.since : Date.now(),
-                      statsRaw: prev && !c.stale ? prev.statsRaw : null, stats: null,
+                      statsRaw: prev && !c.stale ? prev.statsRaw : null, stats: null, statsAt: prev ? prev.statsAt : 0,
                       alt: new Set([...((prev && prev.alt) || []), ...moved].filter(x => x !== id)) };
         this.members.set(id, mem);
         if (mem.statsRaw) STATS.derive(mem);
@@ -14819,6 +14825,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
           const next = m.alt.values().next().value;
           m.alt.delete(next); this.members.delete(id); this.members.set(next, m);
           this.note(`${m.card.name}: link ${id} closed, still connected as ${next}`);
+          DUEL.rekey([id], next); TRADE.rekey([id], next);
           this.syncAllies(); this.paint();
           return;
         }
@@ -14897,11 +14904,21 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     folded() { return localStorage.getItem(KEY + ".partyFold") !== "0"; },
     fold(on) { localStorage.setItem(KEY + ".partyFold", on ? "1" : "0"); this.paint(); },
     live() { for (const m of this.members.values()) if (!m.stale) return true; return false; },
+    // The key a hero is known by, for an endpoint that is theirs: the current one, or an older link still open (alt).
+    resolve(ep) {
+      if (this.members.has(ep)) return ep;
+      for (const [key, m] of this.members) if (m.alt && m.alt.has(ep)) return key;
+      return null;
+    },
     // The link log: which build and phone this is, then what the radio layer did, in order.
     paintLog() {
       if (el.plog.hidden) return;
       let info = "desktop browser (no Android bridge)";
       if (window.PartyBridge) try { info = PartyBridge.info(); } catch (_) { info = "Android app (older bridge)"; }
+      // Duels need both phones to compute the same runs; the browser engine's version is the first thing to compare
+      // when they do not (audit F-09).
+      const engine = (navigator.userAgent.match(/(?:Chrome|Version)\/([\d.]+)/) || [])[1];
+      if (engine) info += ` · WebView ${engine}`;
       el.plog.innerHTML = "";
       $("div", "ix-plh", el.plog).textContent = "Party link · tap to close · hold ⚡ to open";
       $("div", "", el.plog).textContent = info;
@@ -15024,19 +15041,40 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       if (this.busy) { log("One duel at a time"); return; }
       if (TRADE.busy) { log("Finish the trade first"); return; }
       const seed = freshSeed() >>> 0, n = freshSeed() >>> 0, src = this.mySrc();
-      const mine = computed(() => duelOf(seed, S.seed, src));
-      if (!mine.r || mine.r.error) { this.notice(`The duel could not start (${mine.r ? mine.r.error : "no result"})`); return; }
-      if (!PARTY.send(to, { t: "duel", v: DUEL_V, n, seed, src, claim: this.claimOf(mine.r) })) { this.notice("The duel could not be sent"); return; }
-      this.out = { to, n, seed, src, mine, timer: setTimeout(() => this.withdraw(`${m.card.name} did not answer`, true), DUEL_ASK_MS + 5000) };
-      PARTY.note(`duel: challenged ${m.card.name} on arena ${seed}`);
-      log(`⚔ You challenged ${m.card.name}`);
-      this.panel("⚔ Duel", `Waiting for ${m.card.name} to answer…`, [["Cancel", () => this.withdraw("You withdrew the challenge")]]);
+      // This hero's run is up to 15 minutes of play computed at once: the panel goes up first, and the run is
+      // computed just after, so the tap answers at once (audit F-16). The duel is busy from the tap.
+      const o = this.out = { to, n, seed, src, mine: null, timer: null, preparing: true };
+      this.panel("⚔ Duel", `Getting ready to challenge ${m.card.name}…`, [["Cancel", () => this.withdraw("You withdrew the challenge")]]);
       PARTY.paint();
+      setTimeout(() => {
+        if (this.out !== o) return;                       // cancelled, or the friend left, meanwhile
+        const mine = computed(() => duelOf(seed, S.seed, src));
+        if (!mine.r || mine.r.error) { this.out = null; this.notice(`The duel could not start (${mine.r ? mine.r.error : "no result"})`); return; }
+        const to2 = o.to;                                  // the friend may have moved to a newer link meanwhile
+        if (!PARTY.send(to2, { t: "duel", v: DUEL_V, n, seed, src, claim: this.claimOf(mine.r) })) { this.out = null; this.notice("The duel could not be sent"); return; }
+        o.mine = mine; o.preparing = false;
+        o.timer = setTimeout(() => this.withdraw(`${m.card.name} did not answer`, true), DUEL_ASK_MS + 5000);
+        PARTY.note(`duel: challenged ${m.card.name} on arena ${seed}`);
+        log(`⚔ You challenged ${m.card.name}`);
+        this.panel("⚔ Duel", `Waiting for ${m.card.name} to answer…`, [["Cancel", () => this.withdraw("You withdrew the challenge")]]);
+        PARTY.paint();
+      }, 40);
+    },
+    // An open challenge or question follows its hero to a newer link (PARTY's one member per hero).
+    rekey(olds, now) {
+      if (this.out && olds.includes(this.out.to)) this.out.to = now;
+      if (this.ask && olds.includes(this.ask.from)) this.ask.from = now;
+    },
+    /* The duel code: both run digests, the smaller hero id's first, so both phones get the same code exactly when
+       they computed the same two runs. Also net.js's, for a duel it writes without showing. */
+    code(arena, myId, myDigest, theirId, theirDigest) {
+      const mineFirst = (myId >>> 0) < (theirId >>> 0);
+      return shortCode(xmur3(`duel:${arena}:${mineFirst ? myDigest : theirDigest}:${mineFirst ? theirDigest : myDigest}`)()).slice(-5);
     },
     withdraw(why, tell) {
       const o = this.out; if (!o) return;
       clearTimeout(o.timer); this.out = null;
-      this.no(o.to, o.n, "cancel");
+      if (!o.preparing) this.no(o.to, o.n, "cancel");     // nothing was sent yet while it was getting ready
       if (tell) this.notice(why); else { log(why); this.close(); }
     },
 
@@ -15082,7 +15120,10 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         const theirs = this.theirs(seed, m, a.msg);
         this.ask = null;
         if (!mine.r || mine.r.error || !theirs.r || theirs.r.error) { this.no(a.from, a.n, "bad"); this.notice("The duel could not be run here"); return; }
-        PARTY.send(a.from, { t: "duel-yes", v: DUEL_V, n: a.n, src, claim: this.claimOf(mine.r) });
+        // The code as this phone computed both runs: the challenger compares it with its own, which checks the run it
+        // computed for THIS hero too, not only the one it claimed for itself (audit F-09). Older phones ignore it.
+        const code = this.code(seed, S.seed, mine.r.digest, m.card.id, theirs.r.digest);
+        PARTY.send(a.from, { t: "duel-yes", v: DUEL_V, n: a.n, src, claim: this.claimOf(mine.r), code });
         this.result(m, seed, { res: mine.r, trace: mine.trace, w: weaponFrom(S.seed >>> 0, src) }, { res: theirs.r, trace: theirs.trace, w: theirs.w });
       }, 60);
     },
@@ -15097,7 +15138,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         const theirs = this.theirs(o.seed, m, msg);
         this.out = null;
         if (!theirs.r || theirs.r.error) { this.notice("The duel could not be run here"); return; }
-        this.result(m, o.seed, { res: o.mine.r, trace: o.mine.trace, w: weaponFrom(S.seed >>> 0, o.src) }, { res: theirs.r, trace: theirs.trace, w: theirs.w });
+        const theirCode = typeof msg.code === "string" && /^[0-9A-Z]{5}$/.test(msg.code) ? msg.code : null;
+        this.result(m, o.seed, { res: o.mine.r, trace: o.mine.trace, w: weaponFrom(S.seed >>> 0, o.src) }, { res: theirs.r, trace: theirs.trace, w: theirs.w }, { theirCode });
       }, 60);
     },
     onNo(from, m, msg) {
@@ -15131,8 +15173,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       if (opt.count !== false) { S.duel[key]++; save(); }
       // One short code for the fight. It is built from both run digests as computed here, smaller hero id first,
       // so the two phones show the same code exactly when they computed the same two runs.
-      const mineFirst = (S.seed >>> 0) < m.card.id;
-      const code = shortCode(xmur3(`duel:${arena}:${mineFirst ? me.res.digest : them.res.digest}:${mineFirst ? them.res.digest : me.res.digest}`)()).slice(-5);
+      const code = this.code(arena, S.seed, me.res.digest, m.card.id, them.res.digest);
       const myName = heroName(S.seed), winner = c < 0 ? myName : c > 0 ? m.card.name : null;
       const A = c <= 0 ? me.res : them.res, B = c <= 0 ? them.res : me.res;      // A: the winner's run (or either, in a draw)
       const how = !c ? `A draw: both fell on floor ${A.wave} after ${mmss(A.time)} with ${A.kills} kills`
@@ -15140,10 +15181,14 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         : A.time !== B.time ? `Both fell on floor ${A.wave}; ${winner} lasted ${A.time - B.time}s longer`
         : `Both fell on floor ${A.wave} at ${mmss(A.time)}; ${winner} had ${A.kills - B.kills} more kills`;
       // Did the other phone compute the same fight? true, false, or null when it has not said yet.
+      // A claimed floor is shown only as a plain number: it is another phone's word (audit F-20).
+      const claimed = them.res.claim && Number.isInteger(them.res.claim.wave) && them.res.claim.wave >= 0 && them.res.claim.wave <= 99999 ? them.res.claim.wave : "?";
+      const codeOff = !!opt.theirCode && opt.theirCode !== code;    // their phone computed one of the two runs differently
       const check = opt.check ? opt.check(code) : {
-        same: !!them.res.agrees,
-        text: them.res.agrees ? `✓ ${m.card.name}'s phone computed the same run · duel #${code}`
-          : `⚠ ${m.card.name}'s phone claimed floor ${them.res.claim ? them.res.claim.wave : "?"} for itself; this phone computed floor ${them.res.wave}. The two apps are not the same build · duel #${code}` };
+        same: !!them.res.agrees && !codeOff,
+        text: codeOff ? `⚠ ${m.card.name}'s phone got duel #${opt.theirCode}; this phone got #${code}. The two apps did not compute the same fight`
+          : them.res.agrees ? `✓ ${m.card.name}'s phone computed the same ${opt.theirCode ? "fight" : "run"} · duel #${code}`
+          : `⚠ ${m.card.name}'s phone claimed floor ${claimed} for itself; this phone computed floor ${them.res.wave}. The two apps are not the same build · duel #${code}` };
       this.last = { key, code, arena, winner, how, agrees: check.same === null ? null : !!check.same, check: check.text, claim: them.res.claim,
         me: { name: myName, wave: me.res.wave, time: me.res.time, kills: me.res.kills, digest: me.res.digest },
         them: { name: m.card.name, wave: them.res.wave, time: them.res.time, kills: them.res.kills, digest: them.res.digest } };
@@ -15387,7 +15432,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       if (o && o.to === from && o.n === msg.n) {
         clearTimeout(o.timer); this.out = null;
         this.forget(o.n, o.hero);
-        const gone = INV.api.take(o.id);
+        const gone = this.takeBack(o.id);
         PARTY.note(`trade: ${m.card.name} took ${o.label}${gone ? "" : " (it was no longer in this bag)"}`);
         SOUND.fx("party"); vibe(60); feel("proud", 3, `Enjoy it, ${m.card.name}!`);
         this.notice(`🔁 You gave ${o.label} to ${m.card.name}`);
@@ -15398,10 +15443,18 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       if (!p) return;
       this.forget(p.n, p.h);
       if (this.out && this.out.id === p.id) this.withdraw("That item was already given", false);   // it was on offer again
-      const it = INV.api.bag().find(b => b.id === p.id);
-      const gone = it ? INV.api.take(p.id) : null;
-      PARTY.note(`trade: ${m.card.name} did take an earlier offer; ${gone ? "the item left this bag" : "it is no longer in this bag, so both phones have it"}`);
-      if (gone) this.notice(`🔁 ${m.card.name} did get ${it.view.name}. It has left your bag`);
+      const gone = this.takeBack(p.id), view = gone && INV.api.view(gone);
+      PARTY.note(`trade: ${m.card.name} did take an earlier offer; ${gone ? "the item left this hero" : "this hero no longer has it, so both phones do"}`);
+      if (gone) this.notice(`🔁 ${m.card.name} did get ${view ? view.name : "that item"}. It is no longer yours`);
+    },
+    // The item given away, from wherever it is now: the bag, or (moved or worn after a dropped link) the stash or a
+    // worn slot, through the bag's reclaim (audit F-12). Null if this hero no longer has it.
+    takeBack(id) {
+      return INV.api.take(id) || (typeof INV.api.reclaim === "function" ? INV.api.reclaim(id) : null);
+    },
+    rekey(olds, now) {
+      if (this.out && olds.includes(this.out.to)) this.out.to = now;
+      if (this.ask && olds.includes(this.ask.from)) this.ask.from = now;
     },
     onNo(from, m, msg) {
       const o = this.out, a = this.ask;
@@ -15568,7 +15621,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
      rebuilds the weapon (from the card, as for an ally), the gear, the sets and the power itself, so the Setup half is
      what this phone computed. kpm, gpm, runs, floor and best are that phone's own report (they come from runs this
      phone never saw), clamped to sane bounds; nothing in the game depends on them, they are only shown. */
-  const STATS_EVERY_MS = 30000;
+  const STATS_EVERY_MS = 30000, STATS_MIN_MS = 5000;   // a hero sends every 30 s; anything faster than 5 s is dropped
   const WORN_F = SLOTS.filter(sl => sl.f).map(sl => sl.f);    // the 12 worn fields; the weapon lives in S.src
   const r1 = x => Math.round(x * 10) / 10;
   const STATS = {
@@ -15622,6 +15675,10 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       if (msg.v !== STATS_V) return;
       const m = PARTY.members.get(from);
       if (!m || m.stale) { PARTY.note(`ignored stats from ${from}: not a hero in this party`); return; }
+      // Each accepted message rebuilds up to 12 items and repaints: one per hero per 5 s at most (audit F-24).
+      const now = Date.now();
+      if (m.statsAt && now - m.statsAt < STATS_MIN_MS) return;
+      m.statsAt = now;
       const num = (x, hi, tenth) => typeof x === "number" && Number.isFinite(x) && x >= 0 ? Math.min(hi, tenth ? r1(x) : Math.round(x)) : null;
       // Their gear, as records: each cleaned by the bag's own cleaner and only where that kind can be worn.
       const worn = {};
@@ -15673,7 +15730,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     el.ask.innerHTML = "";
     $("div", "ix-ah", el.ask).textContent = "⚡ Party";
     $("div", "", el.ask).textContent = "Phones near you running Seedborn Idle find each other over Bluetooth or the same Wi-Fi. Their hero fights in your run, yours in theirs, and everyone earns 25% more gold.";
-    $("div", "ix-an", el.ask).textContent = "Android will ask for Nearby devices (Location on Android 11 and older). Only your hero's name, level and weapon seed are shared, and only with phones in the room." + (TRADE.on ? " An item is sent only when you choose to give it." : "");
+    $("div", "ix-an", el.ask).textContent = "Android will ask for Nearby devices (Location on Android 12 and older). Only your hero's name, level and weapon seed are shared, and only with phones in the room." + (TRADE.on ? " An item is sent only when you choose to give it." : "");
     const row = $("div", "ix-askb", el.ask);
     const no = $("button", "", row); no.textContent = "Not now";
     const go = $("button", "go", row); go.textContent = "Find heroes";
@@ -16241,15 +16298,14 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   }
 
   /* The duel code this side would show, computed without showing anything: both runs from the stored entries, then
-     the code exactly as DUEL.result makes it (both digests, the smaller hero id first), so the friend's phone sees the
-     same code and the document clears once both are in. internet/net.test.cjs holds the two formulas together. */
+     the code with DUEL.code, the one DUEL.result uses, so the friend's phone sees the same code and the document
+     clears once both are in (internet/net.test.cjs checks it). */
   function quietCode(id, d, mineKey, seed, mine, theirs) {
     if (d.quieting) return;
     d.quieting = true;
     const me = H.computed(() => I.duelOf(seed, mine.id, fromDoc(mine.src))), th = H.computed(() => I.duelOf(seed, theirs.id, fromDoc(theirs.src)));
     if (!me.r || me.r.error || !th.r || th.r.error) { d.quieting = false; return; }
-    const first = (mine.id >>> 0) < (theirs.id >>> 0);
-    const code = shortCode(xmur3(`duel:${seed}:${first ? me.r.digest : th.r.digest}:${first ? th.r.digest : me.r.digest}`)()).slice(-5);
+    const code = DUEL.code(seed, mine.id, me.r.digest, theirs.id, th.r.digest);
     op({ op: "update", path: "idleDuels/" + id, data: { [mineKey]: code } })
       .then(() => { d[mineKey] = code; settle(); }, () => {})
       .then(() => { d.quieting = false; });
@@ -16342,6 +16398,389 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     document.addEventListener("visibilitychange", autoRefresh);
     setInterval(autoRefresh, REFRESH_MS);
   }
+})();
+</script>
+<script>
+/* boss.js - the lean solo boss fight (0.20.0).
+
+   Owner, 5 Dec 2026: "make a lean release. only make the boss fight work. then i'll guide along the way", and the
+   pick "1 boss, sideways, basic": ONE boss with red-zone telegraphs, a move stick + Attack + Dodge, the phone turned
+   sideways through LockBridge.setOrientation, a win/lose card and a gold reward. Not yet: the other bosses, haptics,
+   hit-stop, new sounds, intro banner, loot. The full design is docs/prompts/2026-12-05-audit-and-boss/boss-arena-spec.md.
+
+   It is its own overlay with its own canvas and loop, so it never touches Seedborn's engine or the idle run under it
+   (the idle hero keeps playing underneath, and a Party stays connected). The only things it changes are VAULT.gold,
+   on a win, and the screen orientation. Loaded after idle.js, inside its own IIFE: no globals but window.SEEDBORN_BOSS. */
+(() => {
+  "use strict";
+  if (location.hash === "#wallpaper") return;   // a wallpaper cannot be tapped
+  const IDLE = window.SEEDBORN_IDLE;
+  if (!IDLE) return;
+
+  const W = 960, H = 540;              // the arena, in world units; scaled to fit the screen
+  const HERO_R = 16, BOSS_R = 46;
+  const BOSS_NAME = "Bone Warden";
+  const best = () => Math.max(1, IDLE.state.best | 0);
+  // the worn weapon's power, so gear matters (owner's brief); falls back to the best floor if it cannot be read
+  const gear = () => { try { const w = IDLE.weaponFrom(IDLE.state.seed, IDLE.state.src); const p = w && IDLE.power(w); return p > 0 ? p : 0; } catch (_) { return 0; } };
+  const fmt = n => Math.round(n).toLocaleString();
+  const bridge = () => window.LockBridge && typeof window.LockBridge.setOrientation === "function" ? window.LockBridge : null;
+  const orient = m => { try { const b = bridge(); if (b) b.setOrientation(m); } catch (_) {} };
+  const sfx = n => { try { if (window.SOUND && SOUND.fx) SOUND.fx(n); } catch (_) {} };
+
+  /* ---------- DOM ---------- */
+  const css = document.createElement("style");
+  css.textContent = `
+.bx-open { position: fixed; right: 10px; bottom: 210px; z-index: 9; font: 600 14px/1 system-ui, sans-serif; color: #ffe9a8;
+  background: #2a1430e6; border: 2px solid #e8b13a; border-radius: 22px; padding: 9px 12px; box-shadow: 0 2px 10px #0008; }
+.bx { position: fixed; inset: 0; z-index: 50; background: #0b0910; touch-action: none; user-select: none; -webkit-user-select: none; }
+.bx canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bx-btn { position: absolute; border-radius: 50%; border: 2px solid #fff6; color: #fff; font: 700 15px/1 system-ui, sans-serif;
+  display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 3px; touch-action: none; }
+.bx-atk { width: 92px; height: 92px; right: 22px; bottom: 24px; background: #b2303ccc; }
+.bx-dge { width: 70px; height: 70px; right: 128px; bottom: 18px; background: #2f6fb0cc; }
+.bx-dge.cd { opacity: .45; }
+.bx-btn small { font-size: 10px; font-weight: 600; opacity: .85; }
+.bx-x { position: absolute; top: 8px; right: 10px; background: #0008; color: #fff; border: 1px solid #fff5; border-radius: 16px;
+  padding: 6px 11px; font: 600 13px/1 system-ui, sans-serif; }
+.bx-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #120f1e; border: 2px solid #e8b13a;
+  border-radius: 14px; padding: 16px 20px; text-align: center; color: #fff; font: 15px/1.45 system-ui, sans-serif; min-width: 250px; }
+.bx-card h2 { margin: 0 0 6px; font-size: 22px; color: #ffd166; }
+.bx-card.lose h2 { color: #ff6b78; }
+.bx-card button { margin: 10px 5px 0; padding: 9px 14px; border-radius: 10px; border: 0; font: 700 14px/1 system-ui, sans-serif; }
+.bx-card .go { background: #e8b13a; color: #1a1208; } .bx-card .back { background: #3a3550; color: #fff; }
+.bx-rot { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); color: #ffe9a8; font: 13px system-ui, sans-serif;
+  background: #0009; padding: 5px 10px; border-radius: 10px; pointer-events: none; }`;
+  document.head.appendChild(css);
+
+  const open = document.createElement("button");
+  open.className = "bx-open"; open.textContent = "👹 Boss"; open.setAttribute("aria-label", "Fight the boss");
+  document.body.appendChild(open);
+
+  const root = document.createElement("div");
+  root.className = "bx"; root.hidden = true;
+  root.innerHTML = `<canvas></canvas><button class="bx-x" aria-label="Leave the fight">✕ Leave</button>
+    <div class="bx-btn bx-dge" role="button" aria-label="Dodge">💨<small>DODGE</small></div>
+    <div class="bx-btn bx-atk" role="button" aria-label="Attack">⚔️<small>ATTACK</small></div>
+    <div class="bx-rot" hidden>Turn your phone sideways</div><div class="bx-card" hidden></div>`;
+  document.body.appendChild(root);
+  const cv = root.querySelector("canvas"), g = cv.getContext("2d");
+  const card = root.querySelector(".bx-card"), rot = root.querySelector(".bx-rot");
+  const dgeBtn = root.querySelector(".bx-dge"), atkBtn = root.querySelector(".bx-atk");
+
+  /* ---------- fight state ---------- */
+  let F = null, raf = 0, last = 0, scale = 1, ox = 0, oy = 0;
+  const input = { mx: 0, my: 0, atk: false, stick: null, keys: new Set() };
+
+  function newFight() {
+    const b = best(), pw = gear();
+    F = {
+      t: 0, over: false,
+      hero: { x: 200, y: H / 2, hp: 100, max: 100, fx: 1, fy: 0, dodge: 0, dodgeCd: 0, iframe: 0, atkCd: 0, hurt: 0 },
+      boss: { x: 720, y: H / 2, hp: 0, max: 0, act: 1.6, mode: "walk", vx: 0, vy: 0, dash: 0, hurt: 0 },
+      dmg: 9 + 1.2 * b + 0.02 * pw,       // a hero hit grows with the best floor and the weapon; the boss's HP follows it
+      gold: Math.round(150 + 30 * b + 0.1 * pw),  // so the fight stays ~45 s, and better gear pays more
+      zones: [], shots: [], nums: [], hits: 0,
+    };
+    F.boss.max = F.boss.hp = Math.round(F.dmg * 3.2 * 45);   // ~45 s of steady attacks at 3.2 hits a second
+  }
+
+  /* ---------- boss attacks: each is a red zone that fills, then strikes ---------- */
+  const speedUp = () => F.boss.hp < F.boss.max / 2 ? 0.75 : 1;   // phase 2 (half HP): telegraphs 25% faster
+  function zone(z) { z.t = 0; z.dur *= speedUp(); F.zones.push(z); }
+  function pickAttack() {
+    const B = F.boss, h = F.hero, r = Math.random(), p2 = speedUp() < 1;
+    if (r < 0.34) {                    // Slam Ring: a circle around the boss
+      zone({ k: "circle", x: B.x, y: B.y, r: 150, dur: 1.1, dmg: 24 });
+      B.mode = "cast"; B.act = 1.5;
+    } else if (r < 0.67) {             // Bone Rain: circles dropped where the hero stands, one after another
+      const n = p2 ? 5 : 3;
+      for (let i = 0; i < n; i++) setTimeout(() => F && !F.over && zone({ k: "circle", x: F.hero.x, y: F.hero.y, r: 62, dur: 0.95, dmg: 18 }), i * 380);
+      B.mode = "cast"; B.act = 0.6 + n * 0.38;
+    } else {                           // Charge: a lane toward the hero, then the boss runs down it
+      const dx = h.x - B.x, dy = h.y - B.y, d = Math.hypot(dx, dy) || 1, len = Math.min(560, d + 140);
+      const ux = dx / d, uy = dy / d;
+      zone({ k: "lane", x: B.x, y: B.y, ux, uy, len, w: 92, dur: 0.95, dmg: 30, charge: true });
+      B.mode = "cast"; B.act = 1.0 * speedUp() + 0.6;
+    }
+  }
+
+  function inZone(z, x, y, pad) {
+    if (z.k === "circle") return Math.hypot(x - z.x, y - z.y) < z.r + pad;
+    const px = x - z.x, py = y - z.y, along = px * z.ux + py * z.uy, side = Math.abs(-px * z.uy + py * z.ux);
+    return along > -pad && along < z.len + pad && side < z.w / 2 + pad;
+  }
+
+  function hurtHero(n) {
+    const h = F.hero;
+    if (h.iframe > 0 || F.over) return;
+    h.hp = Math.max(0, h.hp - n); h.hurt = 0.25; h.iframe = 0.5;
+    F.nums.push({ x: h.x, y: h.y - 24, s: `-${n}`, c: "#ff4d5e", t: 0 });
+    try { navigator.vibrate && navigator.vibrate(40); } catch (_) {}
+    if (h.hp <= 0) end(false);
+  }
+
+  /* ---------- the step ---------- */
+  function step(dt) {
+    if (F.over) return;
+    F.t += dt;
+    const h = F.hero, B = F.boss;
+
+    // hero movement: stick or keys; a dodge is a short fast dash with no damage taken
+    let mx = input.mx, my = input.my;
+    const k = input.keys;
+    if (k.has("a") || k.has("arrowleft")) mx -= 1;
+    if (k.has("d") || k.has("arrowright")) mx += 1;
+    if (k.has("w") || k.has("arrowup")) my -= 1;
+    if (k.has("s") || k.has("arrowdown")) my += 1;
+    const m = Math.hypot(mx, my);
+    if (m > 0.12) { const s = Math.min(1, m); mx /= m; my /= m; h.fx = mx; h.fy = my; mx *= s; my *= s; } else { mx = my = 0; }
+    h.dodgeCd = Math.max(0, h.dodgeCd - dt); h.iframe = Math.max(0, h.iframe - dt); h.hurt = Math.max(0, h.hurt - dt);
+    let sp = 230;
+    if (h.dodge > 0) { h.dodge -= dt; sp = 640; mx = h.fx; my = h.fy; }
+    h.x = Math.max(HERO_R, Math.min(W - HERO_R, h.x + mx * sp * dt));
+    h.y = Math.max(HERO_R, Math.min(H - HERO_R, h.y + my * sp * dt));
+
+    // attack: a bolt at the boss while the button is held (or J / Enter)
+    h.atkCd = Math.max(0, h.atkCd - dt);
+    if ((input.atk || k.has("j") || k.has("enter")) && h.atkCd <= 0) {
+      h.atkCd = 0.31;
+      const dx = B.x - h.x, dy = B.y - h.y, d = Math.hypot(dx, dy) || 1;
+      F.shots.push({ x: h.x, y: h.y, vx: dx / d * 720, vy: dy / d * 720, life: 0.9 });
+    }
+    for (const s of F.shots) {
+      s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+      if (s.life > 0 && Math.hypot(s.x - B.x, s.y - B.y) < BOSS_R) {
+        s.life = 0;
+        const crit = Math.random() < 0.15, n = Math.round(F.dmg * (crit ? 2 : 1) * (0.9 + Math.random() * 0.2));
+        B.hp = Math.max(0, B.hp - n); B.hurt = 0.12; F.hits++;
+        F.nums.push({ x: B.x + (Math.random() - 0.5) * 40, y: B.y - BOSS_R, s: crit ? `${n}!` : `${n}`, c: crit ? "#ffd166" : "#f4f4f6", t: 0, big: crit });
+        if (B.hp <= 0) { end(true); return; }
+      }
+    }
+    F.shots = F.shots.filter(s => s.life > 0);
+
+    // boss: walk toward the hero, then pick an attack; a charge follows its lane
+    B.hurt = Math.max(0, B.hurt - dt);
+    if (B.dash > 0) {
+      B.dash -= dt; B.x += B.vx * dt; B.y += B.vy * dt;
+      B.x = Math.max(BOSS_R, Math.min(W - BOSS_R, B.x)); B.y = Math.max(BOSS_R, Math.min(H - BOSS_R, B.y));
+    } else {
+      B.act -= dt;
+      if (B.mode === "walk") {
+        const dx = h.x - B.x, dy = h.y - B.y, d = Math.hypot(dx, dy) || 1;
+        if (d > 130) { B.x += dx / d * 70 * dt; B.y += dy / d * 70 * dt; }
+      }
+      if (B.act <= 0) {
+        if (B.mode === "cast") { B.mode = "walk"; B.act = 0.9 * speedUp(); }
+        else pickAttack();
+      }
+    }
+    if (Math.hypot(h.x - B.x, h.y - B.y) < BOSS_R + HERO_R) hurtHero(8);   // touching the boss hurts a little
+
+    // zones fill, then strike whoever is inside
+    for (const z of F.zones) {
+      z.t += dt;
+      if (!z.hit && z.t >= z.dur) {
+        z.hit = true; z.fade = 0.25;
+        if (inZone(z, h.x, h.y, HERO_R * 0.6)) hurtHero(z.dmg);
+        if (z.charge) { B.vx = z.ux * z.len / 0.35; B.vy = z.uy * z.len / 0.35; B.dash = 0.35; }
+      }
+      if (z.hit) z.fade -= dt;
+    }
+    F.zones = F.zones.filter(z => !z.hit || z.fade > 0);
+    for (const n of F.nums) n.t += dt;
+    F.nums = F.nums.filter(n => n.t < 0.75);
+  }
+
+  /* ---------- drawing ---------- */
+  function fit() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1), cw = root.clientWidth, ch = root.clientHeight;
+    cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
+    scale = Math.min(cw / W, ch / H) * dpr; ox = (cv.width - W * scale) / 2; oy = (cv.height - H * scale) / 2;
+    rot.hidden = cw >= ch;
+  }
+  function draw() {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = "#0b0910"; g.fillRect(0, 0, cv.width, cv.height);
+    g.setTransform(scale, 0, 0, scale, ox, oy);
+    // floor
+    const fl = g.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, W * 0.62);
+    fl.addColorStop(0, "#2b2438"); fl.addColorStop(1, "#15111d");
+    g.fillStyle = fl; g.fillRect(0, 0, W, H);
+    g.strokeStyle = "#ffffff10"; g.lineWidth = 1;
+    for (let x = 60; x < W; x += 60) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+    for (let y = 60; y < H; y += 60) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+    g.strokeStyle = "#e8b13a55"; g.lineWidth = 4; g.strokeRect(2, 2, W - 4, H - 4);
+
+    // red zones: a pale fill, a ring that grows to the edge as the strike nears, a bright rim
+    for (const z of F.zones) {
+      const p = Math.min(1, z.t / z.dur), a = z.hit ? Math.max(0, z.fade / 0.25) : 1;
+      g.save(); g.globalAlpha = a;
+      if (z.k === "circle") {
+        g.fillStyle = z.hit ? "rgba(255,90,90,.55)" : "rgba(255,60,75,.22)";
+        g.beginPath(); g.arc(z.x, z.y, z.r, 0, 7); g.fill();
+        if (!z.hit) { g.fillStyle = "rgba(255,60,75,.3)"; g.beginPath(); g.arc(z.x, z.y, z.r * p, 0, 7); g.fill(); }
+        g.strokeStyle = "#ff4d5e"; g.lineWidth = 3; g.beginPath(); g.arc(z.x, z.y, z.r, 0, 7); g.stroke();
+      } else {
+        g.translate(z.x, z.y); g.rotate(Math.atan2(z.uy, z.ux));
+        g.fillStyle = z.hit ? "rgba(255,90,90,.55)" : "rgba(255,60,75,.22)"; g.fillRect(0, -z.w / 2, z.len, z.w);
+        if (!z.hit) { g.fillStyle = "rgba(255,60,75,.3)"; g.fillRect(0, -z.w / 2, z.len * p, z.w); }
+        g.strokeStyle = "#ff4d5e"; g.lineWidth = 3; g.strokeRect(0, -z.w / 2, z.len, z.w);
+      }
+      g.restore();
+    }
+
+    // boss
+    const B = F.boss;
+    g.fillStyle = "#0006"; g.beginPath(); g.ellipse(B.x, B.y + BOSS_R * 0.8, BOSS_R, BOSS_R * 0.35, 0, 0, 7); g.fill();
+    g.fillStyle = B.hurt > 0 ? "#fff" : B.mode === "cast" ? "#9b3b6a" : "#6d4a8c";
+    g.beginPath(); g.arc(B.x, B.y, BOSS_R, 0, 7); g.fill();
+    g.strokeStyle = "#e8dcc4"; g.lineWidth = 5; g.beginPath(); g.arc(B.x, B.y, BOSS_R - 4, 0, 7); g.stroke();
+    g.fillStyle = "#ffe9a8";                                 // eyes and crown
+    g.beginPath(); g.arc(B.x - 14, B.y - 8, 6, 0, 7); g.arc(B.x + 14, B.y - 8, 6, 0, 7); g.fill();
+    g.fillStyle = "#e8b13a"; g.beginPath();
+    g.moveTo(B.x - 26, B.y - BOSS_R + 4); g.lineTo(B.x - 26, B.y - BOSS_R - 18); g.lineTo(B.x - 13, B.y - BOSS_R - 6);
+    g.lineTo(B.x, B.y - BOSS_R - 22); g.lineTo(B.x + 13, B.y - BOSS_R - 6); g.lineTo(B.x + 26, B.y - BOSS_R - 18); g.lineTo(B.x + 26, B.y - BOSS_R + 4);
+    g.closePath(); g.fill();
+
+    // hero
+    const h = F.hero;
+    for (const s of F.shots) { g.fillStyle = "#9fe7ff"; g.beginPath(); g.arc(s.x, s.y, 5, 0, 7); g.fill(); }
+    g.globalAlpha = h.iframe > 0 && h.dodge <= 0 ? 0.55 + 0.45 * Math.sin(F.t * 40) : 1;
+    if (h.dodge > 0) { g.fillStyle = "#5ce1e655"; g.beginPath(); g.arc(h.x - h.fx * 18, h.y - h.fy * 18, HERO_R, 0, 7); g.fill(); }
+    g.fillStyle = h.hurt > 0 ? "#ff8a8a" : "#5ce1e6"; g.beginPath(); g.arc(h.x, h.y, HERO_R, 0, 7); g.fill();
+    g.fillStyle = "#fff"; g.beginPath(); g.arc(h.x + h.fx * 9, h.y + h.fy * 9, 4, 0, 7); g.fill();
+    g.globalAlpha = 1;
+
+    // floating numbers
+    g.textAlign = "center";
+    for (const n of F.nums) {
+      g.globalAlpha = 1 - n.t / 0.75; g.fillStyle = n.c; g.font = `700 ${n.big ? 22 : 15}px system-ui, sans-serif`;
+      g.fillText(n.s, n.x, n.y - n.t * 40);
+    }
+    g.globalAlpha = 1;
+
+    // HUD: boss bar on top (with the half-HP mark), hero bar under it
+    const bw = 460, bx = (W - bw) / 2;
+    g.fillStyle = "#000a"; g.fillRect(bx - 4, 10, bw + 8, 22);
+    g.fillStyle = "#c22f45"; g.fillRect(bx, 14, bw * B.hp / B.max, 14);
+    g.fillStyle = "#fff8"; g.fillRect(bx + bw / 2 - 1, 12, 2, 18);
+    g.fillStyle = "#fff"; g.font = "700 14px system-ui, sans-serif";
+    g.fillText(`👹 ${BOSS_NAME}${B.hp < B.max / 2 ? " · ENRAGED" : ""}`, W / 2, 50);
+    g.fillStyle = "#000a"; g.fillRect(16, 12, 164, 16);
+    g.fillStyle = "#4cd07d"; g.fillRect(18, 14, 160 * h.hp / h.max, 12);
+    g.fillStyle = "#fff"; g.font = "600 11px system-ui, sans-serif"; g.textAlign = "left";
+    g.fillText(`HP ${Math.ceil(h.hp)}`, 20, 42);
+    const s = Math.floor(F.t); g.fillText(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`, 20, 58);
+
+    // the stick, where the thumb is
+    if (input.stick) {
+      const st = input.stick, r = 50 * (window.devicePixelRatio > 1 ? Math.min(2, devicePixelRatio) : 1);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.strokeStyle = "#fff5"; g.lineWidth = 3; g.beginPath(); g.arc(st.x0, st.y0, r, 0, 7); g.stroke();
+      g.fillStyle = "#fff6"; g.beginPath(); g.arc(st.x0 + input.mx * r, st.y0 + input.my * r, r * 0.42, 0, 7); g.fill();
+    }
+    dgeBtn.classList.toggle("cd", h.dodgeCd > 0);
+  }
+
+  function frame(now) {
+    if (!F) return;
+    const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
+    step(dt); draw();
+    raf = requestAnimationFrame(frame);
+  }
+
+  /* ---------- the end cards ---------- */
+  function end(win) {
+    F.over = true; input.atk = false;
+    if (win) {
+      try { VAULT.earn(F.gold); VAULT.save(); } catch (_) { VAULT.gold += F.gold; }
+      sfx("coin");
+      try { navigator.vibrate && navigator.vibrate([60, 40, 120]); } catch (_) {}
+    }
+    const s = Math.floor(F.t), time = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    card.className = "bx-card" + (win ? "" : " lose");
+    card.innerHTML = win
+      ? `<h2>👹 Victory!</h2>${BOSS_NAME} falls in ${time}.<br><b>+🪙 ${fmt(F.gold)} gold</b>
+         <div><button class="go">⚔️ Fight again</button><button class="back">🎒 Back to idle</button></div>`
+      : `<h2>💀 Defeated</h2>${BOSS_NAME} had ${Math.ceil(100 * F.boss.hp / F.boss.max)}% HP left (${time}).<br>
+         <small>Step out of the red zones before they fill. 💨 Dodge takes no damage.</small>
+         <div><button class="go">🔄 Retry</button><button class="back">🎒 Back to idle</button></div>`;
+    card.hidden = false;
+    card.querySelector(".go").onclick = () => start();
+    card.querySelector(".back").onclick = () => exit();
+  }
+
+  /* ---------- enter / leave ---------- */
+  function start() {
+    newFight(); card.hidden = true;
+    input.mx = input.my = 0; input.atk = false; input.stick = null;
+    last = performance.now();
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+  }
+  function enter() {
+    if (IDLE.duel && IDLE.duel.busy) return;
+    orient("landscape"); window.SEEDBORN_PAUSED = true;
+    root.hidden = false; open.hidden = true;
+    fit(); start();
+  }
+  function exit() {
+    F = null; cancelAnimationFrame(raf);
+    root.hidden = true; open.hidden = false; card.hidden = true;
+    window.SEEDBORN_PAUSED = false;
+    orient("portrait");
+  }
+  window.addEventListener("pagehide", () => { if (!root.hidden) orient("portrait"); });
+  // no fight during a duel: the 👹 button hides while one is asked, running or showing its result
+  setInterval(() => { if (root.hidden) open.hidden = !!(IDLE.duel && IDLE.duel.busy); }, 500);
+
+  open.addEventListener("click", enter);
+  root.querySelector(".bx-x").addEventListener("click", exit);
+  window.addEventListener("resize", () => { if (!root.hidden) fit(); });
+
+  /* ---------- input: the left side of the screen is the stick, the buttons are on the right ---------- */
+  const dpr = () => Math.min(2, window.devicePixelRatio || 1);
+  root.addEventListener("pointerdown", e => {
+    if (!F || F.over || e.target !== cv) return;
+    if (e.clientX > root.clientWidth * 0.55) return;
+    input.stick = { id: e.pointerId, x0: e.clientX * dpr(), y0: e.clientY * dpr() };
+    cv.setPointerCapture && cv.setPointerCapture(e.pointerId);
+  });
+  root.addEventListener("pointermove", e => {
+    const st = input.stick;
+    if (!st || st.id !== e.pointerId) return;
+    const r = 50 * dpr(), dx = e.clientX * dpr() - st.x0, dy = e.clientY * dpr() - st.y0, d = Math.hypot(dx, dy);
+    const k = d > r ? r / d : 1;
+    input.mx = dx * k / r; input.my = dy * k / r;
+  });
+  const stickUp = e => { if (input.stick && input.stick.id === e.pointerId) { input.stick = null; input.mx = input.my = 0; } };
+  root.addEventListener("pointerup", stickUp); root.addEventListener("pointercancel", stickUp);
+
+  const hold = (el, on, off) => {
+    el.addEventListener("pointerdown", e => { e.preventDefault(); on(); });
+    el.addEventListener("pointerup", off); el.addEventListener("pointercancel", off); el.addEventListener("pointerleave", off);
+  };
+  hold(atkBtn, () => { input.atk = true; }, () => { input.atk = false; });
+  const dodge = () => {
+    if (!F || F.over) return;
+    const h = F.hero;
+    if (h.dodgeCd > 0) return;
+    h.dodge = 0.22; h.iframe = 0.35; h.dodgeCd = 1.1;
+    sfx("dash");
+  };
+  hold(dgeBtn, dodge, () => {});
+
+  window.addEventListener("keydown", e => {
+    if (root.hidden) return;
+    const k = e.key.toLowerCase();
+    if (k === " ") { dodge(); e.preventDefault(); return; }
+    if (k === "escape") { exit(); return; }
+    input.keys.add(k);
+  });
+  window.addEventListener("keyup", e => input.keys.delete(e.key.toLowerCase()));
+
+  window.SEEDBORN_BOSS = { enter, exit, start, state: () => F };   // for the console and a phone check
 })();
 </script>
 </body>
