@@ -11754,6 +11754,9 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     },
     bossWin(t) { [262, 330, 392, 523].forEach((f, i) => tone(f, t + i * 0.12, i === 3 ? 0.55 : 0.2, { type: "square", vol: 0.07, filter: 3200, wet: 0.5 })); FX.coin(t + 0.6); },
     temper(t) { tone(740, t, 0.22, { type: "triangle", vol: 0.12, wet: 0.4 }); tone(1190, t, 0.18, { type: "sine", vol: 0.09, wet: 0.4 }); noise(t, 0.03, { vol: 0.2, freq: 4200, q: 3 }); },
+    // IDLE-BD: a heartbeat under 30% life (lub-dub), and the boss reeling in a stagger
+    heart(t) { tone(58, t, 0.13, { type: "sine", vol: 0.3, glide: 0.6, wet: 0.05 }); tone(50, t + 0.17, 0.12, { type: "sine", vol: 0.22, glide: 0.6, wet: 0.05 }); },
+    stagger(t) { tone(520, t, 0.5, { type: "triangle", vol: 0.1, glide: 0.4, wet: 0.5 }); tone(780, t + 0.08, 0.4, { type: "sine", vol: 0.06, glide: 0.4, wet: 0.6 }); noise(t, 0.12, { vol: 0.12, freq: 2400, q: 2 }); },
     streak(t, n) { tone(440 * Math.pow(1.06, Math.min(+n || 0, 12)), t, 0.08, { type: "triangle", vol: 0.09, wet: 0.3 }); },
   };
 
@@ -11761,19 +11764,23 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
      A low drone, a slow minor arpeggio and soft percussion, scheduled a bar ahead. mood("boss") adds a pulse and
      opens the filter; mood("party") adds a second, higher voice. */
   let moodNow = "calm", step = 0, nextAt = 0, timer = null;
+  let lvl = 0;   // IDLE-BD: a boss fight's act (1-3) adds layers over the boss pulse; 0 outside a fight
   const BPM = 84, STEP = 60 / BPM / 2;                      // eighth notes
   const PROG = [[45, 52, 57, 60, 64], [41, 48, 53, 57, 60], [43, 50, 55, 59, 62], [40, 47, 52, 55, 59]];   // Am F G Em
   function scheduleMusic() {
     if (!ac || mode !== "all") return;
     while (nextAt < ac.currentTime + 0.4) {
       const bar = Math.floor(step / 8) % PROG.length, chord = PROG[bar], i = step % 8, t = nextAt;
-      if (i === 0) tone(N(chord[0] - 12), t, STEP * 8.5, { type: "sawtooth", vol: 0.07, attack: 0.3, filter: moodNow === "boss" ? 520 : 260, bus: musicBus, wet: 0.4 });
+      const boss = moodNow === "boss" || lvl > 0;
+      if (i === 0) tone(N(chord[0] - 12), t, STEP * 8.5, { type: "sawtooth", vol: 0.07, attack: 0.3, filter: boss ? 520 + 260 * Math.max(0, lvl - 1) : 260, bus: musicBus, wet: 0.4 });
       const arp = [1, 2, 3, 4, 3, 2, 1, 2][i];
       tone(N(chord[arp] + 12), t, STEP * 1.6, { type: "triangle", vol: 0.05, bus: musicBus, wet: 0.6 });
       if (moodNow === "party" && i % 2 === 1) tone(N(chord[arp] + 24), t, STEP * 1.2, { vol: 0.025, bus: musicBus, wet: 0.8 });
-      if (moodNow === "boss") {
-        if (i % 2 === 0) tone(60, t, 0.18, { vol: 0.16, glide: 0.5, bus: musicBus, wet: 0 });
+      if (boss) {
+        if (i % 2 === 0 || lvl >= 3) tone(60, t, 0.18, { vol: 0.16, glide: 0.5, bus: musicBus, wet: 0 });
         if (i === 4) noise(t, 0.12, { vol: 0.06, freq: 1800, q: 0.7, bus: musicBus });
+        if (lvl >= 2) noise(t, 0.04, { vol: 0.035, freq: 7000, q: 1.5, bus: musicBus });   // Act II: a driving hat
+        if (lvl >= 3 && i % 2 === 0) tone(N(chord[arp] + 24), t, STEP * 0.9, { type: "square", vol: 0.022, filter: 2400, bus: musicBus, wet: 0.5 });   // Act III: a high urgent line
       } else if (i === 0 || i === 4) tone(70, t, 0.22, { vol: 0.07, glide: 0.5, bus: musicBus, wet: 0.2 });
       step++; nextAt += STEP;
     }
@@ -11849,6 +11856,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     has: name => !!FX[name],   // for tests
     say, hero,
     mood(m) { if (m !== moodNow) moodNow = m; },
+    intensity(n) { lvl = Math.max(0, Math.min(3, n | 0)); },
+    level: () => lvl,
     start,
   };
   start();
@@ -18146,7 +18155,17 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
    It is its own overlay with its own canvas and loop, so it never touches Seedborn's engine or the idle run under it
    (the idle hero keeps playing underneath, and a Party stays connected). The only things it changes are VAULT.gold,
    on a win (and, from IDLE-S 4, the save's tier, maxTier and bossCleared, and one item on a first clear), and the
-   screen orientation. Loaded after idle.js, inside its own IIFE: globals window.SEEDBORN_BOSS and window.BOSS. */
+   screen orientation. Loaded after idle.js, inside its own IIFE: globals window.SEEDBORN_BOSS and window.BOSS.
+
+   IDLE-BD (0.27.0; owner 6 Dec: "make bosses rig boss actions for a thrilling boss fight", picks Choreography +
+   Fight director + Three acts, "All recommended"): the boss no longer rolls a random move. Each boss has a learnable
+   rotation per act (`rot`), and every rotation ends in a stagger, an opening where it takes double damage. Three
+   acts by HP (above 2/3, above 1/3, the rest): Act II enrages, adds a new move and arena hazards; Act III opens with
+   a once-a-fight ultimate (the arena goes dark but for two safe spots) and a long stagger after it. A fight director
+   reads the heroes' life every 0.5 s and slows the boss's tempo (telegraphs, gaps) when they are low or quickens it
+   when they cruise, never more than 20% either way, and never touches damage or HP: the fight is close, not fixed.
+   Around it: taunts per act, a heartbeat and red edges under 30% life, music that rises per act (SOUND.intensity),
+   a camera push on the ultimate and a slow-motion final blow. Solo, Party Boss and the Auto bot all get the same. */
 (() => {
   "use strict";
   if (location.hash === "#wallpaper") return;   // a wallpaper cannot be tapped
@@ -18162,15 +18181,35 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
      (`art`: sheet and size), in the stage's own tint, with its own aura colour. `tip` is the retry card's one line. */
   const BOSSES = [
     { id: "crypt", name: "Bone Warden", r: 46, art: ["warrior", 4.7], aura: "#ff4d5e", moves: [["boneRing", 0.4], ["slam", 0.35], ["charge", 0.25]],
-      sig: "Bone Ring", tip: "Dash out of the Bone Ring in its last 0.25 s for a ✨ Perfect Dash counter." },
+      sig: "Bone Ring", tip: "Dash out of the Bone Ring in its last 0.25 s for a ✨ Perfect Dash counter.",
+      rot: [["boneRing", "slam", "charge", "stag"], ["boneRing", "boneRain", "slam", "charge", "stag"], ["boneRain", "charge", "boneRing", "slam", "boneRain", "stag"]],
+      ult: "Bone Requiem", hz: "spikes",
+      say: { intro: "Your bones will guard my halls.", a2: "Rise, rise from the dust!", a3: "I am the crypt itself!",
+        low: "Kneel. It is almost over.", down: "One more for the ossuary.", death: "The halls... fall silent..." } },
     { id: "graveyard", name: "Wraith Stalker", r: 42, art: ["skrogue", 5.0], aura: "#7dffb0", fade: 0.85, moves: [["blink", 0.55], ["soulBolts", 0.45]],
-      sig: "Blink Slash", tip: "Watch the red cone behind you after the blink: dash sideways, not backward." },
+      sig: "Blink Slash", tip: "Watch the red cone behind you after the blink: dash sideways, not backward.",
+      rot: [["blink", "soulBolts", "blink", "stag"], ["blink", "wraithCross", "soulBolts", "stag"], ["wraithCross", "blink", "soulBolts", "wraithCross", "stag"]],
+      ult: "Wraith Eclipse", hz: "fog",
+      say: { intro: "The graves whisper your name.", a2: "You cannot strike what you cannot see.", a3: "Join the restless ones!",
+        low: "Your breath grows faint...", down: "Another voice for the choir.", death: "At last... silence." } },
     { id: "meadhall", name: "Jarl Skald", r: 52, art: ["warrior", 5.1], aura: "#ffb347", moves: [["whirl", 0.5], ["bullCharge", 0.5]],
-      sig: "Berserker Whirlwind", tip: "Save Dash for Bull Charge lanes, and kite the Whirlwind around the arena's edges." },
+      sig: "Berserker Whirlwind", tip: "Save Dash for Bull Charge lanes, and kite the Whirlwind around the arena's edges.",
+      rot: [["bullCharge", "whirl", "bullCharge", "stag"], ["axeToss", "bullCharge", "whirl", "stag"], ["axeToss", "whirl", "bullCharge", "axeToss", "stag"]],
+      ult: "Skald's Last Song", hz: "fires",
+      say: { intro: "Another song needs an ending!", a2: "Now the hall shakes!", a3: "Hear my final verse!",
+        low: "Sing your last, little hero.", down: "Raise a horn for the fallen!", death: "The song... is yours..." } },
     { id: "hollow", name: "Cinder Jack", r: 46, art: ["minion", 5.0], aura: "#ff7a2e", moves: [["bombs", 0.55], ["nova", 0.45]],
-      sig: "Bouncing Ember Bombs", tip: "Stand between overlapping circles and Dash as the inner ring fills." },
+      sig: "Bouncing Ember Bombs", tip: "Stand between overlapping circles and Dash as the inner ring fills.",
+      rot: [["bombs", "nova", "bombs", "stag"], ["pumpkinPatch", "bombs", "nova", "stag"], ["pumpkinPatch", "nova", "bombs", "pumpkinPatch", "stag"]],
+      ult: "Harvest of Embers", hz: "embers",
+      say: { intro: "Come closer. I don't bite... much.", a2: "The patch is ripe!", a3: "Burn, burn, BURN!",
+        low: "Your candle's nearly out.", down: "Ha! Lights out!", death: "My lantern... gutters..." } },
     { id: "frost", name: "Rime Sovereign", r: 48, art: ["skmage", 4.9], aura: "#9fd8ff", moves: [["blizzard", 0.55], ["spires", 0.45]],
-      sig: "Blizzard Cone", tip: "Pop Ward before the frost chill stacks, and dash across the cone, not along it." },
+      sig: "Blizzard Cone", tip: "Pop Ward before the frost chill stacks, and dash across the cone, not along it.",
+      rot: [["blizzard", "spires", "blizzard", "stag"], ["glacier", "blizzard", "spires", "stag"], ["glacier", "spires", "blizzard", "glacier", "stag"]],
+      ult: "Absolute Zero", hz: "frost",
+      say: { intro: "Welcome to eternal winter.", a2: "The cold deepens.", a3: "Freeze, and be still forever!",
+        low: "Feel your warmth leave you.", down: "Another statue for my vault.", death: "The thaw... comes..." } },
   ];
   const bossOf = id => BOSSES.find(b => b.id === id) || BOSSES[0];
   // Tiers (owner: "boss-only tiers"): Normal, then Torment I-X. Each tier only changes the boss: +8% HP, +12% damage,
@@ -18188,6 +18227,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   const orient = m => { try { const b = bridge(); if (b) b.setOrientation(m); } catch (_) {} };
   const vibe = ms => { try { IDLE.hooks.vibe(ms); } catch (_) {} };   // muted with the sound (F-22)
   const sfx = (n, a) => { try { if (window.SOUND && SOUND.fx) SOUND.fx(n, a); } catch (_) {} };
+  const music = n => { try { if (window.SOUND && SOUND.intensity) SOUND.intensity(n); } catch (_) {} };   // IDLE-BD: rises per act
   // Native haptics through LockBridge.haptic (chunk 1); a browser falls back to navigator.vibrate. Quiet with the sound (F-22).
   const BUZZ = { tick: 15, dash: 25, slam: 70, drop: [20, 40, 35], invite: [40, 60, 40] };
   const haptic = kind => {
@@ -18395,12 +18435,15 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       def, later: [], foes: [], fires: [],
       t: 0, over: false,
       hero: mkHero(200, H / 2, { me: true, name: "You" }),
-      boss: { x: 720, y: H / 2 + 20, hp: 0, max: 0, act: 1.6, mode: "walk", vx: 0, vy: 0, dash: 0, hurt: 0, hidden: 0, spin: 0, trail: false, trailT: 0, art: def.art },
+      boss: { x: 720, y: H / 2 + 20, hp: 0, max: 0, act: 1.6, mode: "walk", vx: 0, vy: 0, dash: 0, hurt: 0, hidden: 0, spin: 0, stag: 0, trail: false, trailT: 0, art: def.art },
       tier, hurtMul: 1 + 0.12 * tier, tele: Math.max(0.7, 1 - 0.03 * tier),
       dmg: 9 + 1.2 * b + 0.02 * pw,       // a hero hit grows with the best floor and the weapon
       gold: Math.round((150 + 30 * b + 0.1 * pw) * (1 + 0.25 * tier)),   // better gear and higher tiers pay more
       zones: [], shots: [], hits: 0, crits: 0, enraged: false, perfects: 0, taken: 0,
       stage: def.id, party: party || null, auto: !!(party && party.auto),
+      // IDLE-BD: the act, the rotation's place, the director's pace, the hazard clock, the heartbeat, the drama
+      act: 1, ri: 0, pace: 1, dirT: 0, hzT: Infinity, beat: 0, ulted: false, saidLow: false,
+      say: { s: def.say ? def.say.intro : "", t: 0.3 }, banner: null, zoom: null, slow: 0,
     };
     F.hero.dmg = F.dmg; F.heroes = [F.hero]; F.tgt = F.hero;
     if (party) (party.allies || []).slice(0, 3).forEach((a, i) => {
@@ -18427,10 +18470,14 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   /* ---------- boss attacks: red zones that fill, then strike; bolts; burning floor ----------
      Everything delayed runs on the fight's own clock (F.later), never setTimeout, so a hit-stop delays it too and a
      test can run a fight faster than real time. */
-  const speedUp = () => F.boss.hp < F.boss.max / 2 ? 0.75 : 1;   // phase 2 (half HP): telegraphs 25% faster
-  const p2 = () => F.boss.hp < F.boss.max / 2;
-  function zone(z) { z.t = 0; z.dur *= speedUp() * F.tele; F.zones.push(z); sfx("telegraph"); return z; }
-  const later = (d, fn) => F.later.push({ at: F.t + d * speedUp() * F.tele, fn });
+  // IDLE-BD: three acts by the boss's life. Act II (below 2/3) is the old enrage, telegraphs 15% quicker; Act III
+  // (below 1/3) 25% quicker. p2() is "enraged", so every move's harder variant starts with Act II.
+  const actOf = () => { const f = F.boss.hp / F.boss.max; return f > 2 / 3 ? 1 : f > 1 / 3 ? 2 : 3; };
+  const speedUp = () => [1, 1, 0.85, 0.75][actOf()];
+  const p2 = () => actOf() >= 2;
+  const pace = () => F.pace || 1;   // the director: 0.8 (quicker) to 1.2 (a breather), on tempo only
+  function zone(z) { z.t = 0; z.dur *= speedUp() * F.tele * pace(); F.zones.push(z); sfx("telegraph"); return z; }
+  const later = (d, fn) => F.later.push({ at: F.t + d * speedUp() * F.tele * pace(), fn });
   const cast = secs => { F.boss.mode = "cast"; F.boss.act = secs; };
   const aim = () => { const B = F.boss, h = T(), dx = h.x - B.x, dy = h.y - B.y, d = Math.hypot(dx, dy) || 1; return { ux: dx / d, uy: dy / d, d, a: Math.atan2(dy, dx) }; };
   const clampX = x => Math.max(60, Math.min(W - 60, x)), clampY = y => Math.max(BOSS_TOP, Math.min(H - 40, y));
@@ -18504,16 +18551,105 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       for (let i = 0; i < n; i++) later(i * 0.45, () => { const h = T(); zone({ k: "circle", x: h.x, y: h.y, r: 55, dur: 0.8, dmg: 20, ice: true }); });
       cast(0.6 + n * 0.45);
     },
+    /* IDLE-BD: each boss's Act II move, joining its rotation from Act II on */
+    boneRain() {   // Bone Warden: five falling bones, the first on the hero, the rest round them
+      const n = 5;
+      for (let i = 0; i < n; i++) later(i * 0.22, () => {
+        const h = T(), j = i ? 1 : 0;
+        zone({ k: "circle", x: clampX(h.x + j * (Math.random() - 0.5) * 220), y: Math.max(HERO_TOP, Math.min(H - 30, h.y + j * (Math.random() - 0.5) * 160)), r: 60, dur: 0.9, dmg: 16 });
+      });
+      cast(0.9 + n * 0.22);
+    },
+    wraithCross() {   // Wraith Stalker: two narrow cones from either side, crossing on the hero: step out sideways
+      const h = T(), a0 = Math.random() * Math.PI;
+      for (const s of [0, Math.PI]) {
+        const x = clampX(h.x + Math.cos(a0 + s) * 240), y = Math.max(HERO_TOP, Math.min(H - 30, h.y + Math.sin(a0 + s) * 240));
+        zone({ k: "cone", x, y, a: Math.atan2(h.y - y, h.x - x), spread: 0.5, len: 440, dur: 1.0, dmg: 22, fog: true });
+      }
+      cast(1.5);
+    },
+    axeToss() {   // Jarl Skald: three axes in a fan, narrow lanes with gaps between them
+      const B = F.boss, { a } = aim();
+      for (const da of [-0.38, 0, 0.38]) zone({ k: "lane", x: B.x, y: B.y, ux: Math.cos(a + da), uy: Math.sin(a + da), len: 640, w: 56, dur: 0.95, dmg: 20 });
+      cast(1.4);
+    },
+    pumpkinPatch() {   // Cinder Jack: the whole patch bursts but one column: find it
+      const safe = Math.floor(Math.random() * 5);
+      for (let c = 0; c < 5; c++) if (c !== safe) for (let r = 0; r < 3; r++)
+        zone({ k: "circle", x: 96 + c * 192, y: HERO_TOP + 60 + r * (H - HERO_TOP - 90) / 2, r: 92, dur: 1.5, dmg: 18, ember: true });
+      cast(2.0);
+    },
+    glacier() {   // Rime Sovereign: two walls of frost sweep the full width, one on the hero's row
+      const h = T();
+      for (const y of [h.y, h.y + (h.y > H / 2 ? -150 : 150)]) zone({ k: "lane", x: 0, y, ux: 1, uy: 0, len: W, w: 70, dur: 1.2, dmg: 18, chill: true });
+      cast(1.7);
+    },
+    /* The ultimate (Act III, once a fight): the boss takes the middle, the arena goes dark but for two safe circles,
+       the camera pushes in, and whoever is outside them when it lands takes a heavy hit. A 2 s stagger follows. */
+    ult() {
+      const B = F.boss;
+      F.later.length = 0; F.zones.length = 0; B.spin = 0; B.dash = 0; B.hidden = 0; B.trail = false;
+      B.x = W / 2; B.y = H / 2 + 20;
+      const spots = [[150, HERO_TOP + 70], [W - 150, HERO_TOP + 70], [150, H - 70], [W - 150, H - 70]];
+      const one = Math.floor(Math.random() * 4), two = 3 - one;   // two opposite corners: one on each side
+      const z = zone({ k: "ult", x: B.x, y: B.y, safe: [one, two].map(i => ({ x: spots[i][0], y: spots[i][1], r: 75 })), dur: 3.2, dmg: 45 });
+      F.zoom = { t: 0, dur: z.dur + 0.6 };
+      num(B.x, B.y - F.def.r * 2.6, `${(F.def.ult || "Ultimate").toUpperCase()}!`, NUM.AMBER);
+      taunt("a3", 3); sfx("roar"); haptic("slam"); JUICE.shake(6, 400);
+      cast(z.dur + 0.3);
+    },
   };
+  // the opening at the end of each rotation: the boss reels, takes double damage, and does nothing for a moment
+  function stagger(secs) {
+    const B = F.boss;
+    B.stag = secs * pace(); B.mode = "cast"; B.act = B.stag; B.spin = 0;
+    num(B.x, B.y - F.def.r * 2.2, "STAGGERED!", NUM.CYAN); sfx("stagger");
+  }
+  // a boss's line in a bubble over its head, for a moment (never two at once unless it matters: `force`)
+  function taunt(k, hold) {
+    const s = F.def.say && F.def.say[k];
+    if (!s) return;
+    F.say = { s, t: F.t, hold: hold || 2.4 };
+  }
+  // Act II/III: the boss's own small hazard near (never on) the hero, every few seconds, to close the space
+  function hazard() {
+    const h = T(), a = Math.random() * Math.PI * 2, d = 90 + Math.random() * 120;
+    const x = clampX(h.x + Math.cos(a) * d), y = Math.max(HERO_TOP, Math.min(H - 30, h.y + Math.sin(a) * d)), k = F.def.hz;
+    if (k === "fires") { F.fires.push({ x, y, r: 40, life: 4 }); return; }
+    zone({ k: "circle", x, y, r: 58, dur: 1.4, dmg: 12, hz: k, ice: k === "frost", chill: k === "frost", ember: k === "embers" });
+  }
+  function enterAct(a) {
+    const B = F.boss;
+    F.act = a; F.ri = 0; F.enraged = true;
+    if (F.hzT === Infinity) F.hzT = 3;
+    JUICE.hitStop(60); JUICE.shake(8, 220);
+    num(B.x, B.y - F.def.r * 2.4, a === 2 ? "ENRAGE!" : "FINAL ACT!", NUM.AMBER);
+    F.banner = { t: F.t, s: a === 2 ? "ACT II" : "ACT III", sub: a === 2 ? "It enrages: a new move, and the arena turns on you" : `${F.def.ult || "Its ultimate"} comes: find the safe light` };
+    taunt(a === 2 ? "a2" : "a3"); sfx("roar"); haptic("slam"); music(a);
+  }
+  /* The fight director: every 0.5 s it reads the heroes' life (yours, or the standing party's average) and eases the
+     boss's tempo toward 1.2 (slower, a breather) when they are low, 0.85 when they cruise past Act I. Tempo only. */
+  function direct(dt) {
+    if ((F.dirT -= dt) > 0) return;
+    F.dirT = 0.5;
+    const hs = up(), f = hs.length ? hs.reduce((a, x) => a + x.hp / x.max, 0) / hs.length : 0;
+    const want = f < 0.3 ? 1.2 : f < 0.5 ? 1.1 : F.act >= 2 && f > 0.8 ? 0.85 : 1;
+    F.pace = Math.max(0.8, Math.min(1.2, F.pace + (want - F.pace) * 0.35));
+    if (!F.saidLow && !F.hero.down && F.hero.hp / F.hero.max < 0.25) { F.saidLow = true; taunt("low"); }
+  }
+  // IDLE-BD: the act's rotation, in order (a player can learn it), its last step the stagger; Act III opens with the ultimate
   function pickAttack() {
     aggro();
-    let r = Math.random() * F.def.moves.reduce((a, m) => a + m[1], 0);
-    for (const [name, w] of F.def.moves) { if ((r -= w) <= 0) { MOVES[name](); return; } }
-    MOVES[F.def.moves[0][0]]();
+    const a = actOf();
+    if (a === 3 && !F.ulted) { F.ulted = true; MOVES.ult(); return; }
+    const rot = F.def.rot ? F.def.rot[a - 1] : F.def.moves.map(m => m[0]);
+    const name = rot[F.ri % rot.length]; F.ri++;
+    if (name === "stag") stagger(1.5); else MOVES[name]();
   }
 
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
   function inZone(z, x, y, pad) {
+    if (z.k === "ult") return !z.safe.some(s => Math.hypot(x - s.x, y - s.y) < s.r - pad);   // everywhere but the light
     if (z.k === "circle") return Math.hypot(x - z.x, y - z.y) < z.r + pad;
     if (z.k === "cone") {
       const d = Math.hypot(x - z.x, y - z.y);
@@ -18537,6 +18673,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     }
     if (h.hp <= 0) {
       h.down = true; h.rev = 0; h.root = h.chill = h.ward = h.fury = h.dodge = 0;
+      taunt("down");
       if (!up().length) { end(false); return; }
       num(h.x, h.y - 96, h.me ? "YOU'RE DOWN!" : "DOWN!", NUM.HURT); sfx("fall");
       if (F.tgt === h) aggro();
@@ -18586,7 +18723,13 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     const z = F.zones.find(z => !z.hit && inZone(z, h.x, h.y, HERO_R + 12)) ||
       F.fires.map(f => ({ k: "circle", x: f.x, y: f.y, r: f.r, dur: 9, t: 0 })).find(z => inZone(z, h.x, h.y, HERO_R));
     const fallen = F.heroes.filter(o => o.down && o !== h).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
-    if (z) {
+    if (z && z.k === "ult") {   // the ultimate: walk to the nearest safe light, dash if it will not be reached in time
+      const s = z.safe.slice().sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0], d = Math.hypot(s.x - h.x, s.y - h.y);
+      if (d > s.r * 0.4) { mx = s.x - h.x; my = s.y - h.y; }
+      const left = z.dur - z.t;
+      if (d - s.r * 0.5 > left * 230 || left < 0.3) { const k = d || 1; h.fx = mx / k || h.fx; h.fy = my / k || h.fy; use("dash", h); }
+      if (left < 0.5 && h.cd.dash > 0) use("ward", h);
+    } else if (z) {
       if (z.k === "circle") { mx = h.x - z.x; my = h.y - z.y; }
       else if (z.k === "cone") { const side = wrap(Math.atan2(h.y - z.y, h.x - z.x) - z.a) >= 0 ? 1 : -1; mx = Math.cos(z.a + side * Math.PI / 2); my = Math.sin(z.a + side * Math.PI / 2); }
       else { const side = (-(h.x - z.x) * z.uy + (h.y - z.y) * z.ux) >= 0 ? 1 : -1; mx = -z.uy * side; my = z.ux * side; }
@@ -18680,23 +18823,23 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         s.life = 0;
         const by = s.h || F.hero;
         const crit = Math.random() < 0.15 + (by.fury > 0 ? 0.30 : 0);
-        const n = Math.round((by.dmg || F.dmg) * (crit ? 2 : 1) * (by.buff > 0 ? 1.25 : 1) * (0.9 + Math.random() * 0.2));
+        const n = Math.round((by.dmg || F.dmg) * (crit ? 2 : 1) * (by.buff > 0 ? 1.25 : 1) * (B.stag > 0 ? 2 : 1) * (0.9 + Math.random() * 0.2));
         by.dealt += n;
-        const wasHigh = B.hp > B.max / 2;
         B.hp = Math.max(0, B.hp - n); B.hurt = 0.07; F.hits++;   // a 70 ms white flash (spec 2.1)
         num(B.x + (Math.random() - 0.5) * 50, B.y - F.def.r * 1.6, crit ? `${fmt(n)}!` : fmt(n), crit ? NUM.CRIT : NUM.HIT);
         if (crit) { F.crits++; if (by.me) { JUICE.hitStop(30); JUICE.shake(3, 90, s.vx, s.vy); } sfx("crit"); } else if (by.me) sfx("hit");
         if (B.hp <= 0) { end(true); return; }
-        if (wasHigh && B.hp <= B.max / 2) {   // phase break: the boss enrages
-          F.enraged = true; JUICE.hitStop(60); JUICE.shake(8, 220);
-          num(B.x, B.y - F.def.r * 2.4, "ENRAGE!", NUM.AMBER); sfx("roar"); haptic("slam");
-        }
+        const a = actOf(); if (a > F.act) enterAct(a);   // an act break (IDLE-BD): Act II enrages, Act III brings the ultimate
       }
     }
     F.shots = F.shots.filter(s => s.life > 0);
 
     // boss: walk toward the hero, then pick an attack; a charge follows its lane
-    B.hurt = Math.max(0, B.hurt - dt); B.hidden = Math.max(0, B.hidden - dt);
+    B.hurt = Math.max(0, B.hurt - dt); B.hidden = Math.max(0, B.hidden - dt); B.stag = Math.max(0, B.stag - dt);
+    direct(dt);
+    if (F.zoom && (F.zoom.t += dt) >= F.zoom.dur) F.zoom = null;
+    if (F.act >= 2 && (F.hzT -= dt) <= 0) { F.hzT = (F.act >= 3 ? 5 : 7) * pace(); if (!F.zones.some(z => z.k === "ult")) hazard(); }
+    if (!h.down && h.hp / h.max < 0.3 && (F.beat -= dt) <= 0) { F.beat = 0.55 + 0.9 * h.hp / h.max; sfx("heart"); }   // quicker as it drops
     for (let i = F.later.length - 1; i >= 0; i--) if (F.later[i].at <= F.t) { const f = F.later[i].fn; F.later.splice(i, 1); f(); if (F.over) return; }
     if (B.dash > 0) {
       B.dash -= dt; B.x += B.vx * dt; B.y += B.vy * dt;
@@ -18708,7 +18851,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       const { ux, uy, d } = aim();
       if (d > 20) { B.x = clampX(B.x + ux * 265 * dt); B.y = clampY(B.y + uy * 265 * dt); }
       for (const x of up()) if (Math.hypot(x.x - B.x, x.y - B.y) < 78) hurtHero(10, x);
-      if (B.spin <= 0) { B.mode = "walk"; B.act = 0.9 * speedUp(); }
+      if (B.spin <= 0) { B.mode = "walk"; B.act = 0.9 * speedUp() * pace(); }
     } else {
       B.act -= dt;
       if (B.mode === "walk") {
@@ -18716,7 +18859,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         if (d > 130) { B.x += dx / d * 70 * dt; B.y = Math.max(BOSS_TOP, Math.min(H - 40, B.y + dy / d * 70 * dt)); }
       }
       if (B.act <= 0) {
-        if (B.mode === "cast") { B.mode = "walk"; B.act = 0.9 * speedUp(); }
+        if (B.mode === "cast") { B.mode = "walk"; B.act = 0.9 * speedUp() * pace(); }
         else pickAttack();
       }
     }
@@ -18739,7 +18882,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       if (!z.hit && z.spin) z.a += z.spin * dt;   // the blizzard sweeps while it fills
       if (!z.hit && z.t >= z.dur) {
         z.hit = true; z.fade = 0.25;
-        const big = z.charge || z.k === "cone" || z.r >= 120;
+        const big = z.charge || z.k === "cone" || z.k === "ult" || z.r >= 120;
         if (big) { JUICE.shake(8, 220, h.x - z.x, h.y - z.y); sfx("slam"); } else JUICE.shake(4, 120);
         for (const x of up()) {
           const inside = inZone(z, x.x, x.y, HERO_R * 0.6), safe = x.iframe > 0;
@@ -18751,6 +18894,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
           if (F.over) return;
         }
         if (z.charge) { B.vx = z.ux * z.len / 0.35; B.vy = z.uy * z.len / 0.35; B.dash = 0.35; B.trail = !!z.trail; B.trailT = 0; }
+        if (z.k === "ult") { JUICE.hitStop(80); JUICE.shake(10, 420); haptic("slam"); stagger(2); }
       }
       if (z.hit) z.fade -= dt;
     }
@@ -18768,7 +18912,10 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = "#0b0910"; g.fillRect(0, 0, cv.width, cv.height);
     // the world: shaken (JUICE), and zoomed out from 1.06 to 1 over the intro (spec 2.4)
-    const zi = Math.min(1, F.t / INTRO), z = 1.06 - 0.06 * (1 - (1 - zi) * (1 - zi)), zs = scale * z;
+    const zi = Math.min(1, F.t / INTRO);
+    let z = 1.06 - 0.06 * (1 - (1 - zi) * (1 - zi));
+    if (F.zoom) { const p = F.zoom.t / F.zoom.dur; z += 0.1 * (p < 0.35 ? p / 0.35 : Math.max(0, 1 - (p - 0.35) / 0.3)); }   // IDLE-BD: the push in on the ultimate, out again in time to see the light
+    const zs = scale * z;
     const px = dpr() * 1;   // shake offsets are screen pixels
     g.setTransform(zs, 0, 0, zs, ox - (z - 1) * W * scale / 2 + JUICE.ox * px, oy - (z - 1) * H * scale / 2 + JUICE.oy * px);
     // floor: the idle run's current stage picture (cover-fit), darkened at the edges; a plain floor until it loads
@@ -18790,11 +18937,23 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     for (const z of F.zones) {
       const p = Math.min(1, z.t / z.dur), a = z.hit ? Math.max(0, z.fade / 0.25) : 1;
       g.save(); g.globalAlpha = a;
+      if (z.k === "ult") {   // the arena darkens toward the strike; the safe circles glow
+        g.fillStyle = z.hit ? "rgba(255,80,80,.6)" : `rgba(40,0,10,${(0.35 + 0.4 * p).toFixed(3)})`;
+        g.beginPath(); g.rect(0, 0, W, H);
+        for (const s of z.safe) { g.moveTo(s.x + s.r, s.y); g.arc(s.x, s.y, s.r, 0, Math.PI * 2, true); }
+        g.fill("evenodd");
+        if (!z.hit) for (const s of z.safe) {
+          g.strokeStyle = "#ffe9a8"; g.lineWidth = 4 + 2 * Math.sin(F.t * 10); g.beginPath(); g.arc(s.x, s.y, s.r, 0, 7); g.stroke();
+          g.fillStyle = "rgba(255,233,168,.16)"; g.beginPath(); g.arc(s.x, s.y, s.r, 0, 7); g.fill();
+          g.fillStyle = "#ffe9a8"; g.font = "800 15px system-ui, sans-serif"; g.textAlign = "center"; g.fillText("SAFE", s.x, s.y + 5);
+        }
+        g.restore(); continue;
+      }
       if (z.k === "circle") {
         g.fillStyle = z.hit ? "rgba(255,90,90,.55)" : "rgba(255,60,75,.22)";
         g.beginPath(); g.arc(z.x, z.y, z.r, 0, 7); g.fill();
         if (!z.hit) { g.fillStyle = "rgba(255,60,75,.3)"; g.beginPath(); g.arc(z.x, z.y, z.r * p, 0, 7); g.fill(); }
-        g.strokeStyle = z.ice ? "#9fd8ff" : z.ember ? "#ff9a3c" : "#ff4d5e"; g.lineWidth = z.cage ? 6 : 3; g.beginPath(); g.arc(z.x, z.y, z.r, 0, 7); g.stroke();
+        g.strokeStyle = z.ice ? "#9fd8ff" : z.ember ? "#ff9a3c" : z.hz === "fog" ? "#7dffb0" : z.hz === "spikes" ? "#f4ead0" : "#ff4d5e"; g.lineWidth = z.cage ? 6 : 3; g.beginPath(); g.arc(z.x, z.y, z.r, 0, 7); g.stroke();
         if (z.cage && !z.hit) {   // the Bone Ring: bone-white bars around the cage
           g.strokeStyle = "#f4ead0"; g.lineWidth = 4;
           for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + F.t * 0.6; g.beginPath(); g.moveTo(z.x + Math.cos(a) * z.r * 0.9, z.y + Math.sin(a) * z.r * 0.9); g.lineTo(z.x + Math.cos(a) * z.r * 1.08, z.y + Math.sin(a) * z.r * 1.08); g.stroke(); }
@@ -18808,9 +18967,10 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         g.beginPath(); g.moveTo(z.x, z.y); g.arc(z.x, z.y, z.len, z.a - z.spread / 2, z.a + z.spread / 2); g.closePath(); g.stroke();
       } else {
         g.translate(z.x, z.y); g.rotate(Math.atan2(z.uy, z.ux));
-        g.fillStyle = z.hit ? "rgba(255,90,90,.55)" : "rgba(255,60,75,.22)"; g.fillRect(0, -z.w / 2, z.len, z.w);
-        if (!z.hit) { g.fillStyle = "rgba(255,60,75,.3)"; g.fillRect(0, -z.w / 2, z.len * p, z.w); }
-        g.strokeStyle = "#ff4d5e"; g.lineWidth = 3; g.strokeRect(0, -z.w / 2, z.len, z.w);
+        const fill = z.chill ? "rgba(120,190,255," : "rgba(255,60,75,";
+        g.fillStyle = z.hit ? fill + ".55)" : fill + ".22)"; g.fillRect(0, -z.w / 2, z.len, z.w);
+        if (!z.hit) { g.fillStyle = fill + ".3)"; g.fillRect(0, -z.w / 2, z.len * p, z.w); }
+        g.strokeStyle = z.chill ? "#9fd8ff" : "#ff4d5e"; g.lineWidth = 3; g.strokeRect(0, -z.w / 2, z.len, z.w);
       }
       g.restore();
     }
@@ -18848,7 +19008,12 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         for (let i = 0; i < 3; i++) { const a = F.t * 14 + i * 2.1; g.beginPath(); g.arc(B.x, B.y, 72, a, a + 1.1); g.stroke(); }
         g.restore();
       }
-      if (B.mode === "cast" && !F.over) {       // winding up: a pulsing ring at its feet
+      if (B.stag > 0 && !F.over) {               // staggered: stars wheel over its head, and it is open
+        g.save(); g.fillStyle = "#ffd166";
+        for (let i = 0; i < 4; i++) { const a = F.t * 5 + i * Math.PI / 2; g.font = "700 18px system-ui, sans-serif"; g.textAlign = "center"; g.fillText("★", B.x + Math.cos(a) * R * 0.9, B.y - R * 1.9 + Math.sin(a) * R * 0.25); }
+        g.globalAlpha = 0.35 + 0.15 * Math.sin(F.t * 12); g.strokeStyle = "#5ce1e6"; g.lineWidth = 4;
+        g.beginPath(); g.ellipse(B.x, B.y + R * 0.7, R * 1.45, R * 0.62, 0, 0, 7); g.stroke(); g.restore();
+      } else if (B.mode === "cast" && !F.over) {       // winding up: a pulsing ring at its feet
         g.save(); g.globalAlpha = 0.5 + 0.3 * Math.sin(F.t * 14); g.strokeStyle = "#ff4d5e"; g.lineWidth = 4;
         g.beginPath(); g.ellipse(B.x, B.y + R * 0.7, R * 1.45, R * 0.62, 0, 0, 7); g.stroke(); g.restore();
       }
@@ -18901,6 +19066,16 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     // the lower one is in front: everyone in order of their feet
     [...F.heroes.map(x => [x.y, () => drawHero(x)]), [B.y, drawBoss]].sort((a, b) => a[0] - b[0]).forEach(d => d[1]());
 
+    // IDLE-BD: the boss's line, in a bubble over its head
+    if (F.say && F.say.s && F.t >= F.say.t && F.t - F.say.t < (F.say.hold || 2.4) && B.hidden <= 0) {
+      const age = F.t - F.say.t, hold = F.say.hold || 2.4, a = Math.min(1, age / 0.15, (hold - age) / 0.3);
+      g.save(); g.globalAlpha = Math.max(0, a); g.font = "italic 700 15px system-ui, sans-serif"; g.textAlign = "center";
+      const tw = g.measureText(F.say.s).width + 22, bx = Math.max(tw / 2 + 6, Math.min(W - tw / 2 - 6, B.x)), by = Math.max(70, B.y - F.def.r * 2.9);
+      g.fillStyle = "rgba(20,8,14,.88)"; g.strokeStyle = F.def.aura; g.lineWidth = 2;
+      g.beginPath(); g.roundRect ? g.roundRect(bx - tw / 2, by - 20, tw, 30, 10) : g.rect(bx - tw / 2, by - 20, tw, 30); g.fill(); g.stroke();
+      g.fillStyle = "#ffe9e0"; g.fillText(F.say.s, bx, by);
+      g.restore();
+    }
     // the first clear's piñata: coins burst out of the boss and fall
     if (F.coins) for (const c of F.coins) {
       const a = F.t - c.t0; if (a < 0 || a > 1.6) continue;
@@ -18931,9 +19106,10 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     const bw = 460, bx = (W - bw) / 2;
     g.fillStyle = "#000a"; g.fillRect(bx - 4, 10, bw + 8, 22);
     g.fillStyle = "#c22f45"; g.fillRect(bx, 14, bw * B.hp / B.max, 14);
-    g.fillStyle = "#fff8"; g.fillRect(bx + bw / 2 - 1, 12, 2, 18);
+    g.fillStyle = "#fff8"; g.fillRect(bx + bw / 3 - 1, 12, 2, 18); g.fillRect(bx + bw * 2 / 3 - 1, 12, 2, 18);   // the act marks
+    if (B.stag > 0) { g.fillStyle = "#5ce1e6aa"; g.fillRect(bx, 14, bw * B.hp / B.max, 14); }
     g.fillStyle = "#fff"; g.font = "700 14px system-ui, sans-serif";
-    g.fillText(`👹 ${F.def.name} · ${TIERS[F.tier]}${F.enraged ? " · ENRAGED" : ""}`, W / 2, 50);
+    g.fillText(`👹 ${F.def.name} · ${TIERS[F.tier]} · Act ${["I", "II", "III"][F.act - 1]}${F.enraged ? " · ENRAGED" : ""}`, W / 2, 50);
     g.fillStyle = "#000a"; g.fillRect(16, 12, 164, 16);
     g.fillStyle = "#4cd07d"; g.fillRect(18, 14, 160 * h.hp / h.max, 12);
     g.fillStyle = "#fff"; g.font = "600 11px system-ui, sans-serif"; g.textAlign = "left";
@@ -18946,6 +19122,24 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       g.fillStyle = "#fff"; g.font = "600 11px system-ui, sans-serif"; g.fillText(`${x.down ? "✚ " : ""}${x.name}`, 132, y + 9);
     });
 
+    // IDLE-BD: under 30% life, red edges that beat with the heart
+    if (!h.down && !F.over && h.hp / h.max < 0.3) {
+      const k = (0.3 - h.hp / h.max) / 0.3, beat = 0.6 + 0.4 * Math.pow(Math.max(0, Math.sin(F.t * Math.PI / Math.max(0.3, 0.55 + 0.9 * h.hp / h.max))), 8);
+      const rv = g.createRadialGradient(W / 2, H / 2, H * 0.32, W / 2, H / 2, W * 0.6);
+      rv.addColorStop(0, "rgba(200,0,20,0)"); rv.addColorStop(1, `rgba(200,0,20,${(0.25 + 0.4 * k * beat).toFixed(3)})`);
+      g.fillStyle = rv; g.fillRect(0, 0, W, H);
+    }
+    // IDLE-BD: the act banner, like the intro's
+    if (F.banner && F.t - F.banner.t < 2.2) {
+      const t = F.t - F.banner.t, a = t < 0.2 ? t / 0.2 : t > 1.6 ? Math.max(0, (2.2 - t) / 0.6) : 1, y0 = 74;
+      g.save(); g.globalAlpha = a; g.textAlign = "center";
+      g.fillStyle = "rgba(20,8,14,.82)"; g.fillRect(W / 2 - 260, y0, 520, 62);
+      g.fillStyle = "#ff9f1c"; g.fillRect(W / 2 - 180, y0, 360, 2); g.fillRect(W / 2 - 180, y0 + 60, 360, 2);
+      g.font = "800 28px system-ui, sans-serif"; g.lineWidth = 4; g.strokeStyle = "#1a0608";
+      g.strokeText(F.banner.s, W / 2, y0 + 32); g.fillStyle = "#ffb347"; g.fillText(F.banner.s, W / 2, y0 + 32);
+      g.font = "600 13px system-ui, sans-serif"; g.fillStyle = "#ffe9e0"; g.fillText(F.banner.sub, W / 2, y0 + 52);
+      g.restore();
+    }
     // the intro banner (spec 2.4): BOSS — STAGE · TIER and a one-line hint, in for 0.2 s, held, out by 2.4 s
     if (F.t < 2.4) {
       const a = F.t < 0.2 ? F.t / 0.2 : F.t > 1.8 ? Math.max(0, (2.4 - F.t) / 0.6) : 1, y0 = 74 + (1 - Math.min(1, F.t / 0.2)) * -12;
@@ -18988,6 +19182,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   }
   // One frame of `dt` seconds: the shake, then the fight unless a hit-stop holds it, then the numbers and the drawing.
   function advance(dt) {
+    if (F && F.slow > 0) { F.slow -= dt; dt *= 0.35; }   // IDLE-BD: the final blow in slow motion
     JUICE.tick(dt);
     let live = dt;
     if (JUICE.stop > 0) { JUICE.stop = Math.max(0, JUICE.stop - dt * 1000); live = 0; }   // frozen, but still drawn
@@ -19031,6 +19226,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       F.door = false; try { F.door = !!(IDLE.dungeon && IDLE.dungeon.won(F.def.id)); } catch (_) {}   // 🚪 the next dungeon
       JUICE.stop = 0; JUICE.lastStop = -1e9; JUICE.hitStop(60); JUICE.shake(8, 260);
       sfx("bossWin"); haptic("drop");
+      F.slow = 1.2; F.zoom = null; taunt("death", 3);   // IDLE-BD: the final blow, slowed, and its last words
     }
     const s = Math.floor(F.t), time = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
     card.className = "bx-card" + (win ? "" : " lose");
@@ -19050,7 +19246,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
          ${meter}<div class="bx-tip">💡 ${F.def.tip}</div>
          <div><button class="go">🔄 Retry Boss</button><button class="back">🎒 Back to idle</button></div>`;
     const me = F;
-    setTimeout(() => { if (F === me) card.hidden = false; }, win ? 900 : 500);   // let the fall (or the hit) be seen first
+    music(0);
+    setTimeout(() => { if (F === me) card.hidden = false; }, win ? 1500 : 500);   // let the slowed fall (or the hit) be seen first
     const again = BOSSES.indexOf(F.def), tierNow = F.tier + (win && next && !F.door ? 1 : 0), party = F.party && { ...F.party, auto: F.auto };
     card.querySelector(".go").onclick = () => { if (tierNow !== S().tier) { S().tier = tierNow; } start(again, tierNow, party); };
     card.querySelector(".back").onclick = () => exit();
@@ -19061,7 +19258,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     newFight(typeof stageIdx === "number" ? stageIdx : undefined, tier, party); card.hidden = true; heroM = A() ? A().mover() : null;
     paintAuto();
     JUICE.reset(); for (const n of NUMS) n.on = false;
-    sfx("bossIntro");
+    sfx("bossIntro"); music(1);
     input.mx = input.my = 0; input.stick = null; input.keys.clear();
     last = performance.now();
     cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
@@ -19091,7 +19288,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     fit(); start(i, t, party);
   }
   function exit() {
-    F = null; pending = null; cancelAnimationFrame(raf);
+    F = null; pending = null; cancelAnimationFrame(raf); music(0);
     root.hidden = true; open.hidden = !doorOpen(); card.hidden = true; rot.hidden = true;
     window.SEEDBORN_PAUSED = false; document.documentElement.classList.remove("ix-boss-mode");
     orient("portrait");
@@ -19113,7 +19310,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     const d = bossOf((A() && A().stageId()) || "crypt"), done = !!S().bossCleared[clearKey(d.id, gateTier)];
     gate.innerHTML = `<button class="x" aria-label="Close">✕</button>
       <div class="st">🚪 ${IDLE.dungeon ? `Dungeon ${S().dg} · ` : ""}${STAGE_NAME[d.id] || ""}</div><h2>👑 ${d.name}</h2>
-      <div class="sig">Signature: <b>${d.sig}</b> · enrages at half HP</div>
+      <div class="sig">Signature: <b>${d.sig}</b> · three acts · ultimate: <b>${d.ult}</b></div>
       <div class="tier"><b>${TIERS[gateTier]}</b></div>
       <div class="sig">Beat it to open the door to the next dungeon</div>
       <div class="rw${done ? " done" : ""}">${done ? "✓ Cleared at this tier · gold on every win" : `🎁 First clear: 5× gold + a <b>Legendary</b> or better${gateTier === (S().maxTier | 0) && gateTier < MAX_TIER ? ` · unlocks ${TIERS[gateTier + 1]}` : ""}`}</div>
@@ -19212,7 +19409,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     enter, exit, start, openGate, lobby: () => { openGate(); paintLobby(); }, hurtAt: (i, n) => F && F.heroes[i] && hurtHero(n, F.heroes[i]), state: () => F, juice: JUICE, num, use,
     nums: () => NUMS.filter(n => n.on).map(n => ({ s: n.s, k: n.k })),
     hurt: n => F && hurtHero(n),
-    bosses: () => BOSSES.map(b => ({ id: b.id, name: b.name, moves: b.moves.map(m => m[0]) })),
+    bosses: () => BOSSES.map(b => ({ id: b.id, name: b.name, moves: b.moves.map(m => m[0]), rot: b.rot, ult: b.ult, hz: b.hz, say: b.say })),
+    moves: () => Object.keys(MOVES), pick: () => F && pickAttack(), pace: () => F && F.pace,
     cast(name) { if (F && MOVES[name]) MOVES[name](); },
     frames(n, fps) { for (let i = 0; i < n && F; i++) advance(1 / (fps || 60)); },   // real frames, for tests: hit-stop included
     sim(secs) { for (let i = 0; i < secs * 60 && F && !F.over; i++) step(1 / 60); },
