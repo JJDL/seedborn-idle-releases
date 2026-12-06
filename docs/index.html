@@ -11326,9 +11326,9 @@ body { overscroll-behavior: none; user-select: none; -webkit-user-select: none; 
 @media (max-width: 380px) { .ix-inv { padding: 10px 10px 14px; } .ix-ih { margin: -10px -10px 8px; padding: 10px 10px 8px; } .ix-grid { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 5px; } }
 /* Six round buttons and the stats share one line: tighter buttons, and 🏆 moves into 🎒's header on a narrow phone. */
 .ix-ihb { font-weight: 700; opacity: .75; white-space: nowrap; }
-@media (max-width: 440px) { .ix-btns { gap: 4px; flex: none; } .ix-btns button, .ix-help { width: 32px; height: 32px; } .ix-best { display: none; }
+@media (max-width: 440px) { .ix-btns { gap: 3px; flex: none; } .ix-btns button, .ix-help { width: 31px; height: 31px; } .ix-best { display: none; }
   .ix-stats { gap: 0 8px; flex-wrap: wrap; line-height: 1.15; } .ix-stats .ix-gold { flex-basis: 100%; } .ix-res { gap: 2px; } }
-@media (max-width: 380px) { .ix-btns { gap: 3px; } .ix-btns button, .ix-help { width: 29px; height: 29px; font-size: 14px !important; } .ix-port { width: 42px; height: 42px; } .ix-stats { gap: 6px; font-size: 13px; } .ix-hero { gap: 6px; } }
+@media (max-width: 380px) { .ix-btns { gap: 1px; } .ix-btns button, .ix-help { width: 27px; height: 27px; font-size: 14px !important; }   /* 0.23.0: room for 🔶 (WebKit draws the stats wider) */ .ix-port { width: 42px; height: 42px; } .ix-stats { gap: 6px; font-size: 13px; } .ix-hero { gap: 6px; } }
 /* The loot card's frame and rarity line in the rarity's own colour (Seedborn's palette); .ix-loot's grey had won. */
 .ix-loot.r-common { color: var(--r-common); } .ix-loot.r-rare { color: var(--r-rare); } .ix-loot.r-ultra { color: var(--r-ultra); }
 .ix-loot.r-legend { color: var(--r-legend); } .ix-loot.r-mythic { color: var(--r-mythic); } .ix-loot.r-unique { color: var(--r-unique); }
@@ -11469,6 +11469,25 @@ body { overscroll-behavior: none; user-select: none; -webkit-user-select: none; 
 .ix-sb { display: block; width: 100%; padding: 10px; border-radius: 10px; background: #e8b13a; color: #1a1206; border: 0; font: inherit; font-weight: 800; }
 .ix-smsg { color: #ff8a7a; font-size: 13px; min-height: 1em; margin: 4px 0; }
 .ix-save[hidden] { display: none !important; }
+
+/* 0.23.0: 🔶 Embers and 📅 the day (owner 6 Dec: "build 1 and 2 together"). The panel is the guide's, with rows. */
+.ix-embb { position: relative; }
+.ix-embb i { position: absolute; right: -4px; top: -4px; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 8px;
+  background: #ff5a7a; color: #fff; font-size: 10px; font-style: normal; line-height: 16px; text-align: center; box-shadow: 0 0 6px #ff5a7a; }
+.ix-embb i[hidden] { display: none; }
+.ix-embb.new { animation: ixBeg .8s ease-in-out infinite alternate; border-color: #ffb347 !important; }
+.ix-emb .ix-gh b { color: #ffb347; }
+.ix-en { font-size: 12px; opacity: .75; margin-top: 2px; }
+.ix-er { display: flex; gap: 10px; margin: 8px 0; align-items: center; }
+.ix-er.done { opacity: .5; }
+.ix-et { flex: 1; min-width: 0; }
+.ix-eb { display: block; height: 5px; margin-top: 4px; border-radius: 3px; background: #fff2; overflow: hidden; }
+.ix-eb i { display: block; height: 100%; background: linear-gradient(90deg, #e8b13a, #ffb347); }
+.ix-ep { flex: none; font-size: 12px; opacity: .8; }
+.ix-er button { flex: none; font: inherit; font-weight: 700; padding: 6px 10px; border-radius: 10px; border: 1px solid #fff4; background: #0008; color: #fff; }
+.ix-er button.go { background: #e8b13a; color: #120f1e; border-color: #e8b13a; }
+.ix-er button:disabled { background: #0006; color: #fff8; border-color: #fff2; }
+.ix.wall .ix-emb { display: none !important; }
 </style>
 <script>
 window.SEEDBORN_SPRITES = {"source":"KayKit Character Packs: Adventurers 1.0 and Skeletons 1.0, CC0, Kay Lousberg (kaylousberg.com)","sheets":{"knight":{"file":"knight.webp","size":172,"cols":16,"anchor":[86,104.2575471993126],"clips":{"run":{"row":0,"frames":16,"fps":10},"idle":{"row":8,"frames":4,"fps":10},"death":{"row":16,"frames":6,"fps":12}},"scale":1.8},"barbarian":{"file":"barbarian.webp","size":172,"cols":16,"anchor":[86,104.2575471993126],"clips":{"run":{"row":0,"frames":16,"fps":10},"idle":{"row":8,"frames":4,"fps":10},"death":{"row":16,"frames":6,"fps":12}},"scale":1.8},"mage":{"file":"mage.webp","size":172,"cols":16,"anchor":[86,104.2575471993126],"clips":{"run":{"row":0,"frames":16,"fps":10},"idle":{"row":8,"frames":4,"fps":10},"death":{"row":16,"frames":6,"fps":12}},"scale":1.8},"rogue":{"file":"rogue.webp","size":172,"cols":16,"anchor":[86,104.2575471993126],"clips":{"run":{"row":0,"frames":16,"fps":10},"idle":{"row":8,"frames":4,"fps":10},"death":{"row":16,"frames":6,"fps":12}},"scale":1.8},"hooded":{"file":"hooded.webp","size":172,"cols":16,"anchor":[86,104.2575471993126],"clips":{"run":{"row":0,"frames":16,"fps":10},"idle":{"row":8,"frames":4,"fps":10},"death":{"row":16,"frames":6,"fps":12}},"scale":1.8},"minion":{"file":"minion.webp","size":144,"cols":12,"anchor":[72,87.28538835291288],"clips":{"walk":{"row":0,"frames":12,"fps":10},"death":{"row":8,"frames":7,"fps":12}},"scale":1.8},"warrior":{"file":"warrior.webp","size":144,"cols":12,"anchor":[72,87.28538835291288],"clips":{"walk":{"row":0,"frames":12,"fps":10},"death":{"row":8,"frames":7,"fps":12}},"scale":1.8},"skmage":{"file":"skmage.webp","size":144,"cols":12,"anchor":[72,87.28538835291288],"clips":{"walk":{"row":0,"frames":12,"fps":10},"death":{"row":8,"frames":7,"fps":12}},"scale":1.8},"skrogue":{"file":"skrogue.webp","size":144,"cols":12,"anchor":[72,87.28538835291288],"clips":{"walk":{"row":0,"frames":12,"fps":10},"death":{"row":8,"frames":7,"fps":12}},"scale":1.8}},"icons":{"Repeater":"icon-repeater.webp","Scattergun":"icon-scattergun.webp","Railspike":"icon-railspike.webp","Arcthrower":"icon-arcthrower.webp","Flakcannon":"icon-flakcannon.webp","Lance":"icon-lance.webp","Orbiter":"icon-orbiter.webp","Sidearm":"icon-sidearm.webp"},"portraits":{"knight":{"file":"face-knight.webp","size":160,"eyes":[[54,72],[98,72]],"mouth":[76,93],"skin":["#d7a786","#d2a383","#c19476","#997258"]},"barbarian":{"file":"face-barbarian.webp","size":160,"eyes":[[54,72],[98,72]],"mouth":[76,93],"skin":["#e9ad88","#fdd0a5","#eaaf88","#b28162"]},"mage":{"file":"face-mage.webp","size":160,"eyes":[[54,72],[98,72]],"mouth":[76,93],"skin":["#ddab89","#daa987","#ca9c7b","#a0785c"]},"rogue":{"file":"face-rogue.webp","size":160,"eyes":[[54,72],[98,72]],"mouth":[76,93],"skin":["#d7a07d","#dba684","#ca9877","#a67a5d"]},"hooded":{"file":"face-hooded.webp","size":160,"eyes":[[54,72],[98,72]],"mouth":[76,93],"skin":["#df9c74","#d8956f","#c78864","#a16c4d"]}},"stages":{"unitsWide":16,"unitsDeep":36,"pxPerUnit":56,"elevation":52,"source":"KayKit Dungeon Remastered 1.0 and Halloween Bits 1.0, CC0, Kay Lousberg (kaylousberg.com)","stages":[{"id":"crypt","name":"The Crypt Halls","file":"stage-crypt.webp"},{"id":"graveyard","name":"Whispering Graveyard","file":"stage-graveyard.webp"},{"id":"meadhall","name":"The Mead Hall","file":"stage-meadhall.webp"},{"id":"hollow","name":"Pumpkin Hollow","file":"stage-hollow.webp"},{"id":"frost","name":"The Frost Vault","file":"stage-frost.webp"}]}};
@@ -12235,7 +12254,23 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       bossCleared: Object.fromEntries(Object.entries(d.bossCleared && typeof d.bossCleared === "object" ? d.bossCleared : {})
         .filter(([k, v]) => /^[a-z]{1,12}:\d{1,2}$/.test(k) && v === true).slice(0, 60)),
       run: cleanRun(d.run),
+      // 🔶 Embers and 📅 the day (0.23.0; see the Embers section). Older saves start with none.
+      emb: cleanEmb(d.emb), day: cleanDay(d.day),
     };
+  }
+  // Inline limits: load() runs before EMB_UPS and DAY_GOALS exist. Keep them in step with those tables.
+  function cleanEmb(e) {
+    e = e && typeof e === "object" ? e : {};
+    const max = { might: 25, vigor: 25, greed: 20, night: 4, start: 6 }, lv = {};
+    for (const k of Object.keys(max)) { const v = Math.max(0, Math.min(max[k], (e.lv && e.lv[k]) | 0)); if (v) lv[k] = v; }
+    return { n: Math.max(0, Math.min(1e7, Math.floor(+e.n || 0))), tot: Math.max(0, Math.min(1e9, Math.floor(+e.tot || 0))), lv };
+  }
+  function cleanDay(x) {
+    x = x && typeof x === "object" ? x : {};
+    const date = v => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "";
+    const g = (Array.isArray(x.g) ? x.g : []).filter(q => q && ["kills", "floor", "warden", "boss", "watch"].includes(q.id)).slice(0, 3)
+      .map(q => { const n = Math.max(1, Math.min(1e6, q.n | 0)); return { id: q.id, n, h: Math.max(0, Math.min(n, q.h | 0)), c: q.c ? 1 : 0 }; });
+    return { d: g.length ? date(x.d) : "", st: Math.max(0, Math.min(9999, x.st | 0)), cd: date(x.cd), g, all: x.all ? 1 : 0, pb: x.pb ? 1 : 0 };
   }
   /* The run in progress (owner 5 Dec: "make updating not lose current level or stage" and "closing the app should be
      able to continue from which level/stage you stopped"). A Seedborn run lives only in memory, so every boot used to
@@ -12275,7 +12310,13 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     return { v: 1, k: x.k, o: x.o >>> 0, s, m, mc, u: x.u ? 1 : 0 };
   }
   function cleanWorn(x, k) { const r = cleanRec(x); return r && r.k === k ? (r.u = 0, r) : null; }   // a worn piece is never unidentified
-  function save() {
+  /* A page out of sight saves once, as it goes, and then never again until it is back (owner 6 Dec: "i still go back
+     to stage 1 when i update"). The app and the lock-screen wallpaper are two pages on one hero, and the one out of
+     sight kept its 15-second save going with the copy it held when it went: its own run, often an older one or a new
+     run on floor 1, written over the other page's. Whichever wrote last before an update (or before Android closed
+     the app) is what the next start picked up. `going`: the save made as the page goes out of sight. */
+  function save(going) {
+    if (document.hidden && going !== true) return;
     S.lastSeen = Date.now();
     const r = runNow(); if (r !== undefined) S.run = r;
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) {}
@@ -12985,6 +13026,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
 
 
   /* ---------- the run ---------- */
+  let watched = 0;   // seconds watched since the last 5 reported to the day's "watch" goal
   let lastWave = 1, acc = 0, prev = performance.now(), runStart = 0, lastLv = 1, lastHp = 0;
   const HAND_STEPS = 30, MOVE_KEYS = ["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"];
   const steering = () => input.active || MOVE_KEYS.some(k => keys.has(k));
@@ -12994,7 +13036,10 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     if (resume) S.runs = Math.max(S.runs, resume.n); else S.runs++;
     const roster = MERCS.roster = PARTY.roster();
     runH = 0; fit();
-    startWithGear(w, (S.seed ^ Math.imul(S.runs, 0x85EBCA6B)) >>> 0);   // headless: no Seedborn screens, stats or gold; ring and amulet in
+    const vaultApply = VAULT.applyTo; VAULT.applyTo = EMB.wrap(vaultApply);   // 🔶 Might and Vigor, for this run only
+    try { startWithGear(w, (S.seed ^ Math.imul(S.runs, 0x85EBCA6B)) >>> 0); }   // headless: no Seedborn screens, stats or gold; ring and amulet in
+    finally { VAULT.applyTo = vaultApply; }
+    EMB.afterStart();
     // Seedborn makes one ally per roster entry, in order, but without our party tag. Tag them, so syncAllies knows them:
     // untagged, every card a friend re-sent mid-run added a second copy of that friend (owner's screenshot, 5 Dec, 0.19.1).
     G.allies.forEach((a, i) => { const r = roster[i]; if (r) { a.uid = r.uid; a.cls = r.cls; } });
@@ -13002,7 +13047,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     G.partied = MERCS.roster.length > 0;
     G.handSteps = 0; G.hand = false; G.picks = [];
     MERCS.roster = [];
-    if (resume) pickUp(resume);
+    if (resume) pickUp(resume); else EMB.headStart();
     lastWave = G.wave; runStart = G.t; lastLv = G.level; lastHp = G.hp;
     FX.loot = []; FX.dead = []; FX.seen = new Set(); FX.gold = [];
     SOUND.mood(PARTY.members.size ? "party" : "calm");
@@ -13035,10 +13080,11 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     const piles = G.pileGold || 0;   // gold picked up from kills this run, already banked
     S.kills += kills;
     SOUND.fx("fall");
+    const emb = EMB.give(EMB.forRun(wave, wave > S.best));
     if (wave > S.best) { if (S.best) { setTimeout(() => SOUND.say("record"), 700); setTimeout(() => feel("ecstatic", 3.5, "A new record! Floor " + wave + "!"), 900); } S.best = wave; log(`New record: floor ${wave}`); }
     // The time-away estimate is what the hero earns alone, so a run you steered is left out of it.
     if (!G.hand && !G.helped && !G.resumed) { S.hist.push({ s: Math.round(secs), g: gold + piles, w: wave, k: kills }); S.hist = S.hist.slice(-12); }
-    log(`Fell on floor ${wave} · ${kills} kills · +${fmt(gold + piles)} gold${G.hand ? " · steered" : G.helped ? " · helped" : ""}`);
+    log(`Fell on floor ${wave} · ${kills} kills · +${fmt(gold + piles)} gold · 🔶 +${emb}${G.hand ? " · steered" : G.helped ? " · helped" : ""}`);
     drop(wave, false, null, "end");
     autoUpgrade();
     G = null;
@@ -13071,14 +13117,16 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       const k0 = G.kills, foes0 = G.foes.length ? G.foes.slice() : null;
       update(STEP);
       BELT.step(STEP, G.kills - k0);
-      if (G.kills > k0) onKills(G.kills - k0, foes0);   // gold piles and item drops, on the app's own stream
+      if (G.kills > k0) { onKills(G.kills - k0, foes0); DAY.note("kills", G.kills - k0); }   // gold piles and item drops, on the app's own stream
       if (G.wave !== lastWave) {
         if (lastWave % 5 === 0) {
           log(`Warden of floor ${lastWave} falls`); SOUND.say("wardown"); feel("proud", 3, "We beat the Warden!");
           nextStage(); BELT.warden();
           SOUND.mood(PARTY.members.size ? "party" : "calm");
           drop(lastWave, false, null, "warden");   // a Rare or better (0.16.0)
+          DAY.note("warden", 1);
         }
+        DAY.note("floor", G.wave);
         if (G.wave % 5 === 0) { hint("warden"); caption(`👑 Floor ${G.wave}: a Warden!`); feel("scared", 2, "Eek! A Warden!"); SOUND.fx("roar"); setTimeout(() => SOUND.say("warden"), 500); SOUND.mood("boss"); }
         lastWave = G.wave;
       }
@@ -13086,6 +13134,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       if (G.hp < lastHp - 0.5) { SOUND.fx("hurt"); feel("wince", 0.35); }
       lastHp = G.hp;
     }
+    if (G && !document.hidden && (watched += dt) >= 5) { DAY.note("watch", 5); watched -= 5; }
     ART.dt = dt * S.speed;
     if (G) draw();
     paintHud();
@@ -13273,7 +13322,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
      of the last runs actually played, and loot is rolled for real. */
   function settleAway() {
     if (!S.lastSeen) return;
-    const away = Math.min(AWAY_CAP_S, (Date.now() - S.lastSeen) / 1000);
+    const cap = EMB.awayCap(), away = Math.min(cap, (Date.now() - S.lastSeen) / 1000);
     if (away < AWAY_MIN_S || !S.hist.length) return;
     const n = S.hist.length;
     const avgS = Math.max(20, S.hist.reduce((a, h) => a + h.s, 0) / n);
@@ -13298,9 +13347,12 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       if (r.better) { upgrades++; if (r.w) best = r; }
       else { if (!r.sold || r.sold.id !== r.it.id) kept++; if (r.sold) sold++; }
     }
+    const emb = EMB.give(runs * EMB.forRun(avgW, false) * 0.5);   // nights away earn Embers at half the rate of play
     autoUpgrade();
     save();
     showAway(away, runs, gold, rolls, best, upgrades, kept, sold);
+    if (emb) { const d = $("div", "", el.away); d.textContent = `🔶 +${fmt(emb)} Embers`; el.away.insertBefore(d, el.away.lastChild); }
+    if (away >= cap && cap !== AWAY_CAP_S) { const ad = el.away.querySelector(".ix-ad"); if (ad) ad.textContent = ad.textContent.replace("(8h cap)", `(${cap / 3600}h cap)`); }
     SOUND.fx("chest"); setTimeout(() => SOUND.say("welcome"), 400);
     feel("giggle", 3.5, "You're back! I missed you!");
   }
@@ -13314,7 +13366,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         <div class="ix-res"><div class="ix-name"></div>
           <div class="ix-hpbox"><div class="ix-bar ix-hp"><i></i></div><span class="ix-hpn"></span></div>
           <div class="ix-stats"><span class="ix-gold">0</span><span class="ix-fl">🏰 <b>1</b></span><span class="ix-kl">💀 <b>0</b></span><span class="ix-best">🏆 0</span></div></div></div>
-      <div class="ix-btns"><button class="ix-bag" aria-label="Bag">🎒<i hidden></i></button><button class="ix-party" aria-label="Party">⚡</button><button class="ix-snd" aria-label="Sound">🔊</button><button class="ix-speed" aria-label="Speed">¾×</button><button class="ix-lock" aria-label="Lock screen">🔒</button><button class="ix-get" aria-label="Get the game and updates">📲</button><button class="ix-save" aria-label="Back up or restore your hero" hidden>💾</button><button class="ix-help" aria-label="Guide">❓</button></div>
+      <div class="ix-btns"><button class="ix-bag" aria-label="Bag">🎒<i hidden></i></button><button class="ix-embb" aria-label="Embers and daily goals">🔶<i hidden></i></button><button class="ix-party" aria-label="Party">⚡</button><button class="ix-snd" aria-label="Sound">🔊</button><button class="ix-speed" aria-label="Speed">¾×</button><button class="ix-lock" aria-label="Lock screen">🔒</button><button class="ix-get" aria-label="Get the game and updates">📲</button><button class="ix-save" aria-label="Back up or restore your hero" hidden>💾</button><button class="ix-help" aria-label="Guide">❓</button></div>
     </div>
     <div class="ix-say" hidden></div>
     <div class="ix-stage" hidden></div>
@@ -13405,6 +13457,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     gamble: "🎲 Gold buys mystery items here · the deeper your 🏆, the better the odds",
     set: "📖 A set piece! Wear 2, 4 or all 6 of one set for its bonuses · 📖 in 🎒 shows them all",
     sets: "📖 Set bonus on! It counts from your next run · all 6 of a set lends you its element's aura",
+    embers: "🔶 Embers! Every run earns them · spend them in 🔶 on upgrades that last forever",
+    daily: "📅 Today's goals and chest are waiting in 🔶",
     reroll: "🔮 Each re-roll of an item costs more · keep a new roll and only that property can change again",
   };
   const hintSeen = (() => { try { return JSON.parse(localStorage.getItem(KEY + ".hints") || "{}"); } catch (_) { return {}; } })();
@@ -16090,6 +16144,193 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
 
 
 
+  /* ---------- 🔶 Embers and 📅 the day (owner 6 Dec: "It is not addictive. how to make it addictive?", then "yes,
+     build 1 and 2 together") ----------
+     1. Embers: every run earns some (one per Warden it passed, two more for a new record; nights away earn half that
+        rate), and they buy upgrades that last forever: Might, Vigor, Greed, Long Night and Head Start. A fall is
+        never wasted. They apply to the idle run only: a duel's sim calls startGame bare, so duels stay fair.
+     2. The day: three goals that change every day (live play only, never the time-away estimate), a chest that grows
+        with a streak of days, and one bonus chest for the first Party Boss won each day.
+     Saved as S.emb { n, tot, lv: {id: level} } and S.day { d, st, cd, g: [{id, n, h, c}], all, pb }. */
+  const EMB_UPS = [
+    { id: "might", sym: "🗡️", name: "Might", max: 25, each: "+6% damage", cost: l => 5 + 4 * l },
+    { id: "vigor", sym: "❤️", name: "Vigor", max: 25, each: "+6% life", cost: l => 5 + 4 * l },
+    { id: "greed", sym: "🪙", name: "Greed", max: 20, each: "+5% gold", cost: l => 6 + 5 * l },
+    { id: "night", sym: "🌙", name: "Long Night", max: 4, each: "+1 h of time away (8 h → 12 h)", cost: l => 30 * (l + 1) },
+    { id: "start", sym: "🪜", name: "Head Start", max: 6, each: "new runs start 5 floors higher, with levels to match (up to your 🏆 − 5)", cost: l => 25 * (l + 1) },
+  ];
+  const EMB = {
+    lv: id => S.emb.lv[id] | 0,
+    // per run: one per Warden passed (floors 5, 10, ...), two more for a new record; at least one
+    forRun: (wave, record) => Math.max(1, Math.floor((wave - 1) / 5)) + (record ? 2 : 0),
+    give(n, why) {
+      n = Math.max(0, Math.round(n)); if (!n) return 0;
+      S.emb.n = Math.min(1e7, S.emb.n + n); S.emb.tot = Math.min(1e9, S.emb.tot + n);
+      if (why) log(`🔶 +${n} Embers · ${why}`);
+      hint("embers"); DAY.paintBtn();
+      return n;
+    },
+    buy(id) {
+      const u = EMB_UPS.find(x => x.id === id), l = EMB.lv(id);
+      if (!u || l >= u.max || S.emb.n < u.cost(l)) return false;
+      S.emb.n -= u.cost(l); S.emb.lv[id] = l + 1;
+      SOUND.fx("upgrade"); feel("proud", 2.2, "I feel it! Stronger for good!");
+      log(`🔶 ${u.name} ${l + 1}/${u.max} · ${u.each}${id === "night" || id === "start" ? "" : " · from the next run"}`);
+      save(); DAY.paintBtn(); return true;
+    },
+    // Seedborn's vault upgrades, plus Might and Vigor, for the one startGame call that makes an idle run
+    wrap(vaultApply) {
+      return function (x) {
+        const b = vaultApply.call(VAULT, x), m = EMB.lv("might"), v = EMB.lv("vigor");
+        if (m) b.stats.dmg = b.stats.dmg * (1 + 0.06 * m);
+        if (v) b.bonusHp = b.bonusHp + Math.round((100 + ((x.stats && x.stats.hp) || 0) + b.bonusHp) * 0.06 * v);
+        return b;
+      };
+    },
+    afterStart() { G.goldFind = (G.goldFind || 0) + 0.05 * EMB.lv("greed"); },
+    startFloor() { return 1 + 5 * Math.min(EMB.lv("start"), Math.floor(Math.max(0, S.best - 5) / 5)); },
+    headStart() {
+      const f = EMB.startFloor();
+      if (f <= 1) return;
+      const lv = 1 + Math.round((f - 1) / 3);   // about the level a hero has reached by then
+      G.level = lv; G.xp = 0; G.xpNext = xpNeed(lv); G.pendingLevels = lv - 1;   // the frame loop drafts those perks
+      G.wave = f; G.foes.length = 0; queueWave();
+      log(`🪜 Head Start: floor ${f}, Lv ${lv}`);
+    },
+    awayCap: () => AWAY_CAP_S + 3600 * EMB.lv("night"),
+  };
+
+  const DAY_GOALS = {
+    kills: { sym: "⚔️", text: n => `Defeat ${n} monsters`, need: () => 250 },
+    floor: { sym: "🏰", text: n => `Reach floor ${n} in one run`, need: () => Math.max(6, Math.round(S.best * 0.7)) },
+    warden: { sym: "👑", text: n => `Beat ${n} Wardens`, need: () => 4 },
+    boss: { sym: "🐉", text: () => "Win a boss fight", need: () => 1 },
+    watch: { sym: "👀", text: n => `Watch your hero for ${Math.round(n / 60)} minutes`, need: () => 300 },
+  };
+  const DAY = {
+    today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; },
+    before(key) { const [y, m, d] = key.split("-").map(Number), t = new Date(y, m - 1, d - 1); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; },
+    gold() { const h = S.hist; return Math.max(60, Math.round(h.length ? h.reduce((a, x) => a + x.g, 0) / h.length : 60)); },   // about one run's gold
+    // a new day: three goals picked from the seed and the date, so the wallpaper and the app agree
+    roll() {
+      const t = DAY.today();
+      if (S.day.d === t) return false;
+      let h = (S.seed ^ 0x9E3779B9) >>> 0;
+      for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0;
+      const ids = Object.keys(DAY_GOALS);
+      for (let i = ids.length - 1; i > 0; i--) { h = Math.imul(h ^ (h >>> 15), 0x2C1B3C6D) >>> 0; const j = h % (i + 1); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+      S.day.d = t; S.day.all = 0; S.day.pb = 0;
+      S.day.g = ids.slice(0, 3).map(id => ({ id, n: DAY_GOALS[id].need(), h: 0, c: 0 }));
+      DAY.paintBtn();
+      return true;
+    },
+    streakIfOpened() { return S.day.cd === DAY.before(DAY.today()) ? S.day.st + 1 : S.day.cd === DAY.today() ? S.day.st : 1; },
+    chestOpen() { return S.day.cd === DAY.today(); },
+    // live play reports here: kills, floor (the floor reached), warden, boss, watch (seconds)
+    note(id, x) {
+      if (WALL && id === "watch") return;   // the lock screen counts its fights, not its minutes: a phone left locked is not watching
+      DAY.roll();
+      for (const g of S.day.g) {
+        if (g.id !== id || g.h >= g.n) continue;
+        g.h = id === "floor" ? Math.max(g.h, x) : g.h + x;
+        if (g.h >= g.n) {
+          g.h = g.n; SOUND.fx("chest");
+          caption(`📅 Goal done: ${DAY_GOALS[id].text(g.n)} · claim it in 🔶`, 4);
+          DAY.paintBtn(); save();
+        }
+      }
+    },
+    claim(i) {
+      const g = S.day.g[i];
+      if (!g || g.c || g.h < g.n) return false;
+      g.c = 1;
+      const gold = DAY.gold() * 2; VAULT.earn(gold); VAULT.save();
+      EMB.give(4, "daily goal"); log(`📅 Goal claimed · +${fmt(gold)} gold`);
+      if (!S.day.all && S.day.g.every(x => x.c)) { S.day.all = 1; EMB.give(8, "all three goals today!"); feel("ecstatic", 3, "All three! See you tomorrow!"); }
+      SOUND.fx("coin"); save(); return true;
+    },
+    chest() {
+      if (DAY.chestOpen()) return null;
+      const st = DAY.streakIfOpened(), d = Math.min(7, st);
+      S.day.st = st; S.day.cd = DAY.today();
+      const gold = DAY.gold() * d; VAULT.earn(gold); VAULT.save();
+      EMB.give(2 * d, `day ${st} chest`);
+      let it = null;
+      if (st >= 7) { try { const r = drop(Math.max(5, S.best), false, null, "warden"); it = r && r.it; } catch (_) {} }   // a week in a row: a Rare or better
+      log(`🎁 Day ${st} chest · +${fmt(gold)} gold${it ? " · an item → 🎒" : ""}`);
+      SOUND.fx("chest"); feel("giggle", 3, st > 1 ? `${st} days in a row!` : "A present!");
+      save(); return { st, gold, emb: 2 * d, it };
+    },
+    // the first Party Boss won each day (web/boss.js calls this on a party win)
+    partyChest() {
+      DAY.roll();
+      if (S.day.pb) return null;
+      S.day.pb = 1;
+      const emb = EMB.give(6, "first Party Boss today");
+      let it = null; try { const r = drop(Math.max(5, S.best), false, null, "warden"); it = r && r.it; } catch (_) {}
+      save(); return { emb, it };
+    },
+    ready() { return (DAY.chestOpen() ? 0 : 1) + S.day.g.filter(g => !g.c && g.h >= g.n).length; },
+    paintBtn() {
+      if (!el.embB) return;
+      const n = DAY.ready(), i = el.embB.querySelector("i");
+      i.hidden = !n; i.textContent = n;
+      el.embB.classList.toggle("new", !n && EMB_UPS.some(u => EMB.lv(u.id) < u.max && S.emb.n >= u.cost(EMB.lv(u.id))));
+      if (!embEl.hidden) DAY.paint();
+    },
+    open() { DAY.roll(); embEl.hidden = false; embEl.scrollTop = 0; DAY.paint(); },
+    paint() {
+      const g = embEl; g.innerHTML = "";
+      const x = $("button", "ix-gx", g); x.textContent = "✕"; x.setAttribute("aria-label", "Close");
+      x.onclick = e => { e.stopPropagation(); g.hidden = true; };
+      const head = $("div", "ix-gh", g);
+      $("b", "", head).textContent = `🔶 ${fmt(S.emb.n)} Embers`;
+      $("div", "ix-en", head).textContent = "Every run earns Embers: one per Warden it passes, two more for a new record. They buy upgrades that last forever.";
+      $("div", "ix-gt", g).textContent = "📅 Today";
+      const c = $("div", "ix-er", g), st = DAY.streakIfOpened();
+      $("span", "ix-gs", c).textContent = "🎁";
+      const ct = $("span", "ix-et", c);
+      if (DAY.chestOpen()) ct.textContent = `Day ${S.day.st} chest opened · come back tomorrow for day ${S.day.st + 1}`;
+      else {
+        ct.textContent = `Day ${st} chest${st > 1 ? ` · 🔥 ${st} days in a row` : ""}${st < 7 ? ` · day 7 adds an item` : " · with an item"}`;
+        const b = $("button", "go", c); b.textContent = "Open";
+        b.onclick = e => { e.stopPropagation(); DAY.chest(); DAY.paint(); DAY.paintBtn(); };
+      }
+      S.day.g.forEach((q, i) => {
+        const D = DAY_GOALS[q.id], r = $("div", "ix-er" + (q.c ? " done" : ""), g);
+        $("span", "ix-gs", r).textContent = q.c ? "✓" : D.sym;
+        const t = $("span", "ix-et", r); t.textContent = D.text(q.n);
+        const bar = $("span", "ix-eb", t); $("i", "", bar).style.width = Math.round(100 * q.h / q.n) + "%";
+        if (!q.c && q.h >= q.n) { const b = $("button", "go", r); b.textContent = "Claim 🔶4"; b.onclick = e => { e.stopPropagation(); DAY.claim(i); DAY.paint(); DAY.paintBtn(); }; }
+        else if (!q.c) $("span", "ix-ep", r).textContent = q.id === "watch" ? `${Math.floor(q.h / 60)}/${Math.round(q.n / 60)} min` : `${fmt(q.h)}/${fmt(q.n)}`;
+      });
+      $("div", "ix-en", g).textContent = S.day.all ? "All three done today · 🔶 8 bonus paid" : "All three: 🔶 8 more. Goals count live play, not time away.";
+      const p = $("div", "ix-er" + (S.day.pb ? " done" : ""), g);
+      $("span", "ix-gs", p).textContent = S.day.pb ? "✓" : "👥";
+      $("span", "ix-et", p).textContent = S.day.pb ? "Party Boss chest claimed today" : "Win a 👥 Party Boss today: a bonus chest (🔶 6 and an item)";
+      $("div", "ix-gt", g).textContent = "🔶 Upgrades · forever";
+      for (const u of EMB_UPS) {
+        const l = EMB.lv(u.id), r = $("div", "ix-er", g);
+        $("span", "ix-gs", r).textContent = u.sym;
+        const t = $("span", "ix-et", r);
+        $("b", "", t).textContent = `${u.name} ${l}/${u.max}`;
+        $("div", "ix-en", t).textContent = u.id === "start" && l ? `${u.each} · now floor ${EMB.startFloor()}` : u.each;
+        if (l >= u.max) { $("span", "ix-ep", r).textContent = "MAX"; continue; }
+        const b = $("button", "go", r), cost = u.cost(l); b.textContent = `🔶 ${cost}`; b.disabled = S.emb.n < cost;
+        b.onclick = e => { e.stopPropagation(); EMB.buy(u.id); DAY.paint(); };
+      }
+    },
+  };
+  const embEl = $("div", "ix-guide ix-emb", root); embEl.hidden = true;
+  embEl.addEventListener("click", e => e.stopPropagation());
+  el.embB = root.querySelector(".ix-embb");
+  el.embB.addEventListener("click", e => { e.stopPropagation(); if (!invEl.hidden) INV.close(); el.guide.hidden = true; embEl.hidden ? DAY.open() : (embEl.hidden = true); });
+  GUIDE.splice(1, 0, ["Embers and the day", [
+    ["🔶", "Embers: every run earns them, one per Warden passed and two more for a new record. Spend them in 🔶 on upgrades that never go away."],
+    ["📅", "Every day: three goals and a chest. Open the chest on days in a row and it grows; day 7 adds an item."],
+    ["👥", "The first Party Boss you win each day gives a bonus chest."],
+  ]]);
+
   /* ---------- the lock screen ----------
      The owner, 4 Dec: make it the default lock screen, "make it obvious how to remove the screen lock"; asked which
      way, "Both.": show on every wake (LockService) and a live wallpaper (IdleWallpaper). Android lets no app make
@@ -16312,16 +16553,31 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   window.pauseGame = () => {};
   // The app and the wallpaper are two pages on one hero. Only the one on screen plays: going out of sight it saves
   // everything, coming back it reads everything again, so the other one's gold, loot and upgrades are never lost.
+  // Only a real change counts: a page already out of sight that hears "hidden" again (a wallpaper being torn down)
+  // must not save the old copy it holds.
+  let inSight = !document.hidden;
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) { save(); VAULT.save(); }
+    if (document.hidden === !inSight) return;
+    inSight = !document.hidden;
+    if (document.hidden) { save(true); VAULT.save(); }
     else {
       const keep = { speed: S.speed };
       Object.assign(S, load(), keep); VAULT.load(); ART.setStage(stageAt(S.stage));
+      catchUp(); DAY.roll(); DAY.paintBtn();
       prev = performance.now(); acc = 0; settleAway(); LOCK.paint();
     }
   });
-  window.addEventListener("pagehide", save);
-  setInterval(save, 15000);
+  window.addEventListener("pagehide", () => save());
+  setInterval(() => save(), 15000);
+  /* Back in sight, this page takes up the run the other page saved (the wallpaper played it on the lock screen, or the
+     app did while the wallpaper was hidden), so the hero is on one floor everywhere. Not while a boss fight or a duel
+     holds the idle run, nor in the moment between a fall and the next run. */
+  function catchUp() {
+    const r = S.run, mine = runNow();
+    if (!r || !mine || window.SEEDBORN_PAUSED) return;
+    if (r.n === mine.n && r.w === mine.w && r.lv === mine.lv) return;
+    newRun(r);
+  }
 
   window.SEEDBORN_IDLE = { state: S, nextStage, belt: BELT, heroMotion: () => heroM, rollLoot, power, drop, save, settleAway, weaponFrom, heroName, party: PARTY, duel: DUEL, trade: TRADE, stats: STATS, duelRun, duelOf, styleOf,
     // 🎒 (0.12.0): `inv` is the trading hook set for IDLE-LINK; the rest are for tests and the console.
@@ -16329,7 +16585,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     sets: { SETS, SET_P, setFor, setBonus, setOwned, maybeSet, beams: () => FX.loot },
     drops: { LUCK, LUCK_START, ITEM_P, chooseDrop, tierAt, luckHz, made: () => dropsMade },
     // for net.js (internet duels), which lives in its own file: the few inner things it needs, and nothing it could use to move gold
-    newRun, hooks: { cleanRun, batt: BATT, log, feel, caption, hint, cleanSrc, heroLevel, computed, ref: REF, wall: WALL, mySrc: () => DUEL.mySrc(), vibe } };   // console hooks for testing
+    newRun, daily: DAY, embers: EMB, emberUps: EMB_UPS, hooks: { cleanRun, catchUp, cleanDay, cleanEmb, batt: BATT, log, feel, caption, hint, cleanSrc, heroLevel, computed, ref: REF, wall: WALL, mySrc: () => DUEL.mySrc(), vibe } };   // console hooks for testing
 
   settleAway();
   ART.setStage(stageAt(S.stage));
@@ -16339,6 +16595,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   LOCK.paint();
   if (!WALL) setTimeout(LOCK.firstAsk, 8000);
   newRun(S.run);
+  if (DAY.roll() || DAY.ready()) setTimeout(() => hint("daily"), 12000);
+  DAY.paintBtn();
   if (!localStorage.getItem(KEY + ".handTold")) {
     try { localStorage.setItem(KEY + ".handTold", "1"); } catch (_) {}
     hint("steer");
@@ -17573,6 +17831,14 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       const pay = F.gold + (first ? first.gold : 0);
       try { VAULT.earn(pay); VAULT.save(); } catch (_) { VAULT.gold += pay; }
       F.paid = pay; F.first = first;
+      // 🔶 and 📅 (owner 6 Dec, "build 1 and 2 together"): Embers for the win (more on higher tiers and a first clear),
+      // the day's "win a boss fight" goal, and the first Party Boss won each day opens a bonus chest.
+      F.emb = 0; F.pchest = null;
+      try {
+        F.emb = IDLE.embers.give(2 + F.tier + (first ? 10 : 0), `${F.def.name} beaten`);
+        IDLE.daily.note("boss", 1);
+        if (F.heroes.length > 1) F.pchest = IDLE.daily.partyChest();
+      } catch (_) {}
       JUICE.stop = 0; JUICE.lastStop = -1e9; JUICE.hitStop(60); JUICE.shake(8, 260);
       sfx("bossWin"); haptic("drop");
     }
@@ -17586,8 +17852,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     const meter = F.heroes.length > 1 ? `<div class="bx-meter">${F.heroes.slice().sort((a, b) => b.dealt - a.dealt)
       .map(x => `<span>${x.me ? "🧑 You" : `🤖 ${esc(x.name)}`} ${Math.round(100 * x.dealt / total)}%</span>`).join("")}</div>` : "";
     card.innerHTML = win
-      ? `<h2>👑 Victory!</h2>${F.def.name} · ${TIERS[F.tier]} falls in ${time} · ${pd}<br><b>+🪙 ${fmt(F.paid)} gold</b>
-         ${meter}${first ? `<div class="first">🎁 FIRST CLEAR! ${it ? `<span style="color:${col}">${it.tier.label}</span> item → 🎒` : ""}${first.unlocked ? ` · 👑 ${TIERS[F.tier + 1]} unlocked` : ""}</div>` : ""}
+      ? `<h2>👑 Victory!</h2>${F.def.name} · ${TIERS[F.tier]} falls in ${time} · ${pd}<br><b>+🪙 ${fmt(F.paid)} gold${F.emb ? ` · 🔶 +${F.emb}` : ""}</b>
+         ${meter}${F.pchest ? `<div class="first pchest">👥 Today's Party Boss chest: 🔶 ${F.pchest.emb}${F.pchest.it ? " · an item → 🎒" : ""}</div>` : ""}${first ? `<div class="first">🎁 FIRST CLEAR! ${it ? `<span style="color:${col}">${it.tier.label}</span> item → 🎒` : ""}${first.unlocked ? ` · 👑 ${TIERS[F.tier + 1]} unlocked` : ""}</div>` : ""}
          <div>${next ? `<button class="go nx">👑 ${TIERS[F.tier + 1]}</button>` : `<button class="go">⚔️ Fight again</button>`}<button class="back">🎒 Back to idle</button></div>`
       : `<h2>💀 Defeated</h2><div class="bx-stats"><span>👹 ${Math.max(1, Math.ceil(100 * F.boss.hp / F.boss.max))}% HP left</span><span>⏱ ${time}</span><span>${pd}</span></div>
          ${meter}<div class="bx-tip">💡 ${F.def.tip}</div>
