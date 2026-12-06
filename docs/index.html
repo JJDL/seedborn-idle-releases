@@ -11612,6 +11612,20 @@ body { overscroll-behavior: none; user-select: none; -webkit-user-select: none; 
 .ix-emp-on .ix-forgeb .ix-ico { filter: drop-shadow(0 1px 2px #000c) drop-shadow(0 0 8px #ffd36a); }
 .ix-sock { border: 0 !important; font-family: inherit; }
 .ix-forge .ix-eqbest { font-family: inherit; }
+
+/* ⚡ 0.26.0: the party you keep. The ⚡ card's member and nearby rows, the invite, the settings. Flat, like the HUD. */
+.ix-plist { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.ix-prow { display: flex; gap: 8px; align-items: center; justify-content: space-between; font-size: 13px; padding: 6px 8px; border-radius: 10px; background: #0006; flex-wrap: wrap; }
+.ix-prow.mate span { color: #ffd36a; }
+.ix-prow i { font-style: normal; font-size: 11px; opacity: .6; width: 100%; text-align: right; }
+.ix-prow button { font: inherit; font-weight: 700; padding: 3px 10px; border-radius: 10px; border: 0; background: #ffffff1f; color: #fff; }
+.ix-prow button.go { background: #e8b13a; color: #120f1e; }
+.ix-prow button:disabled { opacity: .4; }
+.ix-pm.mate span { color: #ffd36a; }
+.ix-pinv { justify-content: center; }
+.ix-popt { margin-top: 8px; }
+.ix-popt .ix-askb { justify-content: flex-start; margin-top: 4px; flex-wrap: wrap; }
+.ix-ask .ix-leave { color: #ff9a9a; }
 </style>
 <script>
 window.SEEDBORN_SPRITES = {"source":"KayKit Character Packs: Adventurers 1.0 and Skeletons 1.0, CC0, Kay Lousberg (kaylousberg.com)","sheets":{"knight":{"file":"knight.webp","size":172,"cols":16,"anchor":[86,104.2575471993126],"clips":{"run":{"row":0,"frames":16,"fps":10},"idle":{"row":8,"frames":4,"fps":10},"death":{"row":16,"frames":6,"fps":12}},"scale":1.8},"barbarian":{"file":"barbarian.webp","size":172,"cols":16,"anchor":[86,104.2575471993126],"clips":{"run":{"row":0,"frames":16,"fps":10},"idle":{"row":8,"frames":4,"fps":10},"death":{"row":16,"frames":6,"fps":12}},"scale":1.8},"mage":{"file":"mage.webp","size":172,"cols":16,"anchor":[86,104.2575471993126],"clips":{"run":{"row":0,"frames":16,"fps":10},"idle":{"row":8,"frames":4,"fps":10},"death":{"row":16,"frames":6,"fps":12}},"scale":1.8},"rogue":{"file":"rogue.webp","size":172,"cols":16,"anchor":[86,104.2575471993126],"clips":{"run":{"row":0,"frames":16,"fps":10},"idle":{"row":8,"frames":4,"fps":10},"death":{"row":16,"frames":6,"fps":12}},"scale":1.8},"hooded":{"file":"hooded.webp","size":172,"cols":16,"anchor":[86,104.2575471993126],"clips":{"run":{"row":0,"frames":16,"fps":10},"idle":{"row":8,"frames":4,"fps":10},"death":{"row":16,"frames":6,"fps":12}},"scale":1.8},"minion":{"file":"minion.webp","size":144,"cols":12,"anchor":[72,87.28538835291288],"clips":{"walk":{"row":0,"frames":12,"fps":10},"death":{"row":8,"frames":7,"fps":12}},"scale":1.8},"warrior":{"file":"warrior.webp","size":144,"cols":12,"anchor":[72,87.28538835291288],"clips":{"walk":{"row":0,"frames":12,"fps":10},"death":{"row":8,"frames":7,"fps":12}},"scale":1.8},"skmage":{"file":"skmage.webp","size":144,"cols":12,"anchor":[72,87.28538835291288],"clips":{"walk":{"row":0,"frames":12,"fps":10},"death":{"row":8,"frames":7,"fps":12}},"scale":1.8},"skrogue":{"file":"skrogue.webp","size":144,"cols":12,"anchor":[72,87.28538835291288],"clips":{"walk":{"row":0,"frames":12,"fps":10},"death":{"row":8,"frames":7,"fps":12}},"scale":1.8}},"icons":{"Repeater":"icon-repeater.webp","Scattergun":"icon-scattergun.webp","Railspike":"icon-railspike.webp","Arcthrower":"icon-arcthrower.webp","Flakcannon":"icon-flakcannon.webp","Lance":"icon-lance.webp","Orbiter":"icon-orbiter.webp","Sidearm":"icon-sidearm.webp"},"portraits":{"knight":{"file":"face-knight.webp","size":160,"eyes":[[54,72],[98,72]],"mouth":[76,93],"skin":["#d7a786","#d2a383","#c19476","#997258"]},"barbarian":{"file":"face-barbarian.webp","size":160,"eyes":[[54,72],[98,72]],"mouth":[76,93],"skin":["#e9ad88","#fdd0a5","#eaaf88","#b28162"]},"mage":{"file":"face-mage.webp","size":160,"eyes":[[54,72],[98,72]],"mouth":[76,93],"skin":["#ddab89","#daa987","#ca9c7b","#a0785c"]},"rogue":{"file":"face-rogue.webp","size":160,"eyes":[[54,72],[98,72]],"mouth":[76,93],"skin":["#d7a07d","#dba684","#ca9877","#a67a5d"]},"hooded":{"file":"face-hooded.webp","size":160,"eyes":[[54,72],[98,72]],"mouth":[76,93],"skin":["#df9c74","#d8956f","#c78864","#a16c4d"]}},"stages":{"unitsWide":16,"unitsDeep":36,"pxPerUnit":56,"elevation":52,"source":"KayKit Dungeon Remastered 1.0 and Halloween Bits 1.0, CC0, Kay Lousberg (kaylousberg.com)","stages":[{"id":"crypt","name":"The Crypt Halls","file":"stage-crypt.webp"},{"id":"graveyard","name":"Whispering Graveyard","file":"stage-graveyard.webp"},{"id":"meadhall","name":"The Mead Hall","file":"stage-meadhall.webp"},{"id":"hollow","name":"Pumpkin Hollow","file":"stage-hollow.webp"},{"id":"frost","name":"The Frost Vault","file":"stage-frost.webp"}]}};
@@ -12389,6 +12403,9 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       forge: cleanForge(d.forge),
       // 💎 the gem pouch (type -> 9 tier counts) and each slot's opened sockets, and ⚡ Empower (0.25.0)
       gems: cleanGems(d.gems), sock: cleanSock(d.sock), emp: cleanEmp(d.emp),
+      // ⚡ the saved party (0.26.0, owner 6 Dec: "once invited to a party, it will keep the party even while playing idle
+      // or the phone is closed"), its settings, and the heroes this one has partied with ("friends & past party")
+      pty: cleanPty(d.pty, (d.seed >>> 0) || 0), popt: cleanPopt(d.popt), pknown: cleanIds(d.pknown, 40),
     };
   }
   // Inline slot ids: load() runs before the bag's SLOTS exist. Keep them in step with DOLL in web/loot.js.
@@ -12424,6 +12441,29 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   function cleanEmp(x) {
     x = x && typeof x === "object" ? x : {};
     return { d: typeof x.d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x.d) ? x.d : "", k: Math.max(0, Math.min(99, x.k | 0)), f: Math.max(0, Math.min(10, x.f | 0)) };
+  }
+  // Inline limits: load() runs before link.js's PARTY_MAX and CARD_MAX exist (3 friends, 2048-character cards).
+  function cleanId(v) { return Number.isInteger(v) && v >= 0 && v <= 0xFFFFFFFF ? v : null; }   // a declaration: load() may run before this line
+  function cleanIds(a, max) { const out = []; for (const v of Array.isArray(a) ? a : []) { const id = cleanId(v); if (id !== null && !out.includes(id) && out.length < max) out.push(id); } return out; }
+  /* { pid, lead, v, ids (every member, this hero too, oldest first), cards: { id: card text }, seen: { id: ms } }, or
+     null when solo. A party of one is no party. Cards are kept as the text the friend's phone sent, and read again by
+     PARTY.readCard like any card, so a saved card is never trusted more than a live one. */
+  function cleanPty(p, me) {
+    if (!p || typeof p !== "object" || typeof p.pid !== "string" || !/^[a-z0-9]{4,12}$/.test(p.pid)) return null;
+    const ids = cleanIds(p.ids, 4);
+    if (!ids.includes(me >>> 0) || ids.length < 2) return null;
+    const lead = ids.includes(p.lead) ? p.lead : ids[0], cards = {}, seen = {};
+    for (const id of ids) {
+      const c = p.cards && p.cards[id];
+      if (id !== me && typeof c === "string" && c.length <= 2048) cards[id] = c;
+      const t = p.seen && +p.seen[id];
+      if (t > 0 && t < 1e13) seen[id] = t;
+    }
+    return { pid: p.pid, lead, v: Math.max(1, Math.min(1e6, p.v | 0)), ids, cards, seen };
+  }
+  function cleanPopt(o) {
+    o = o && typeof o === "object" ? o : {};
+    return { who: ["all", "friends", "none"].includes(o.who) ? o.who : "all", auto: o.auto === true, show: o.show !== false, block: cleanIds(o.block, 100) };
   }
   function cleanDg(v, best) { const n = v | 0; return n >= 1 && n <= 9999 ? n : Math.max(1, Math.min(9999, Math.ceil((best | 0) / 10))); }
   // Inline limits: load() runs before EMB_UPS and DAY_GOALS exist. Keep them in step with those tables.
@@ -13663,7 +13703,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     warden: "👑 A Warden guards every 5th floor · beat it for a new stage",
     fell: "💤 Your hero rests, then starts a new run · gold buys upgrades by itself",
     guide: "⚙️ The guide is under the gear, top right",
-    party: "⚡ Party: phones nearby running this app join your run · +25% gold",
+    party: "⚡ Party: invite a hero nearby; once they accept, they fight in your runs, together or apart · +25% gold",
+    invite: "⚡ A hero is nearby: tap ⚡, then ＋ Invite. They join only if they accept",
     duel: "⚔ Tap Duel beside a friend · each hero fights alone, the deeper floor wins",
     duelFold: "⚔ Tap ⚡ to show your party, then Duel beside a friend",
     friends: "🌐 Friends: duel a friend anywhere · they answer when they open the app",
@@ -13875,7 +13916,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     ["Buttons", [
       ["🧭", "Top right: speed and the ⚙️ gear (sound, lock screen, get the app, backup, guide). The bar at the bottom: Bag, Forge, Upgrades, Party. Bottom right: Auto, the potion and your 3 skills."],
       ["🎒", "Bag: gear, appraisal and the shop. The number on it counts items waiting to be appraised."],
-      ["⚡", "Party: play with a friend's phone nearby (Bluetooth / Wi-Fi), up to 4 heroes in one run; +25% gold. Names and ⚔ Duel are hidden at first: tap the ⚡ 2 line to show them, tap again to hide. In a party, ⚡ opens 🔍 Find more players, 📊 Stats (who earns most, and their setup) and Leave party."],
+      ["⚡", "Party: phones nearby find each other (Bluetooth / Wi-Fi). Tap ⚡, then ＋ Invite a hero; they join only if they Accept. A party holds 4 heroes and lasts until someone leaves: your friends fight in your runs even when you are apart or the app is closed, from their last hero card, which refreshes when you meet; +25% gold. 👑 The one who invited leads (only the leader invites and can remove someone). ⚡ also has 🔍 Find, 📊 Stats, ⚙️ Settings (who can invite you, auto-accept past party, hide from heroes nearby, blocked) and Leave party. Tap the ⚡ 2 line to show names, Invite and ⚔ Duel."],
       ["🔊", "Sound (under ⚙️): music and effects → effects only → off."], ["¾×", "Speed of the show: ¾, 1 or 2×. The hero earns the same."],
       ["🔒", "Lock screen (under ⚙️): show the game every time the phone wakes, or set it as a live wallpaper."],
       ["📲", "Get the app (under ⚙️): a QR code another phone scans to download the latest version. Also checks for updates and installs one in a tap (Android asks first)."],
@@ -15445,13 +15486,20 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
    "@include web/link.js" line, so it shares every name with idle.js and loot.js as before the split (audit F-23,
    owner 6 Dec). Declare nothing that idle.js or loot.js already declares. */
 
-  /* ---------- party: heroes on nearby phones join your run ----------
+  /* ---------- party: heroes on nearby phones, and the party you invited them to ----------
+     Since 0.26.0 (owner 6 Dec: "Make party join not automatic ... once invited to a party, it will keep the party even
+     while playing idle or the phone is closed") a phone in range is only NEARBY: its card is read, and duels, trades
+     and stats work as before, each with its own yes. Joining the PARTY takes an invite and an Accept (PJ below). The
+     party is saved on every member's phone with each member's last card, so the friends fight in every run from that
+     card, apart or together, until they Leave or are removed; meeting again refreshes the cards.
      The Android side (PartyBridge, Google Nearby Connections over Bluetooth
      and Wi-Fi) finds phones running this app and carries one small JSON card
      each way. A friend's hero fights in your run as a Seedborn ally - the same
      MERCS ally the main game measured - and you in theirs. Each phone runs its
      own run; nothing is streamed. */
   const PARTY_GOLD = 1.25, PARTY_MAX = 3, CARD_MAX = 2048, MSG_MAX = 4096;
+  // The party-join protocol (0.26.0), in the card as `pj`: party-inv / -yes / -no / -full / -roster / -leave / -kick.
+  const PARTY_V = 1, PJ_WAIT = 30000;   // an invite nobody answers is declined after 30 s
   // The duel protocol a phone speaks, sent in its card: 1 = type and style (0.4 to 0.7.0), 2 = real gear,
   // 3 = real gear whose source may name another finder (a traded weapon) and carry re-rolls.
   const DUEL_V = 3;
@@ -15477,7 +15525,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     myCard() {
       return JSON.stringify({ v: 1, sim: SIM_VERSION, ref: REF, id: S.seed >>> 0,
         name: heroName(S.seed), lv: heroLevel(), src: cleanSrc(S.src), d: this.canSend ? DUEL_V : 0, iv: LOOT_V,
-        ...(TRADE.on && this.canSend ? { tr: TRADE_V } : {}), ...(this.canSend ? { st: STATS_V } : {}) });
+        ...(TRADE.on && this.canSend ? { tr: TRADE_V } : {}), ...(this.canSend ? { st: STATS_V, pj: PARTY_V } : {}),
+        ...(S.popt.show ? {} : { hid: 1 }) });
     },
     // Anything but the card goes to one phone, as a typed message ({ t: "duel", ... }). Older builds cannot send.
     get canSend() { return !!(window.PartyBridge && typeof PartyBridge.send === "function"); },
@@ -15498,11 +15547,25 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
                // this app's own code, which Seedborn's sim and ref do not cover; without iv two builds could rebuild one
                // source into two different weapons and never notice.
                stale: c.sim !== SIM_VERSION || c.ref !== REF || c.iv !== LOOT_V, duel: c.d === DUEL_V, trade: c.tr === TRADE_V,
-               stats: c.st === STATS_V };
+               stats: c.st === STATS_V, pj: c.pj === PARTY_V, hid: c.hid === 1 };
     },
+    /* The friends who fight in this hero's runs: the saved party's members, each with their live card when their phone
+       is in reach and their last saved card when it is not (the lock screen and a closed app included). The weapon is
+       always rebuilt here from (hero id, source), by this phone's rules, so a card from another version is safe. */
+    weaps: new Map(),   // saved card text -> the weapon it rebuilds to
     roster() {
-      return [...this.members.entries()].filter(([, m]) => !m.stale).slice(0, PARTY_MAX)
-        .map(([id, m]) => ({ uid: "party:" + id, name: m.card.name, w: m.w, cls: ART.heroOf(m.card.id) }));
+      const out = [];
+      for (const id of PJ.mates().slice(0, PARTY_MAX)) {
+        const ep = PJ.epOf(id), m = ep && this.members.get(ep);
+        let w = m ? m.w : null;
+        const txt = !w && S.pty.cards[id];
+        if (txt) {
+          w = this.weaps.get(txt) || null;
+          if (!w) { const c = this.readCard(txt); if (c && c.id === id) { w = weaponFrom(id, c.src); if (this.weaps.size > 16) this.weaps.clear(); this.weaps.set(txt, w); } }
+        }
+        if (w) out.push({ uid: "party:" + id, name: heroName(id), w, cls: ART.heroOf(id), live: !!m });
+      }
+      return out;
     },
     // A typed message from one phone: duels, trades and stats each read their own, by the type's first word.
     route(from, txt) {
@@ -15512,11 +15575,12 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       // A hero reachable on two links (see "One member per hero" below) may send on the older one: the message is
       // theirs all the same, under the key the party knows them by (audit F-25).
       from = this.resolve(from) || from;
-      if (msg.t === "stats") STATS.receive(from, msg);
+      if (msg.t.startsWith("party-")) PJ.receive(from, msg);
+      else if (msg.t === "stats") STATS.receive(from, msg);
       else if (msg.t === "trade" || msg.t.startsWith("trade-")) TRADE.receive(from, msg); else DUEL.receive(from, msg);
     },
-    // How many friends are in the party (live() says only whether any is).
-    count() { let n = 0; for (const m of this.members.values()) if (!m.stale) n++; return n; },
+    // How many friends are in the party (live() says only whether there is anyone to show).
+    count() { return PJ.mates().length; },
     full() { return this.count() >= PARTY_MAX; },
     /* 🔍 Find more players (owner's pick, 5 Dec, in the ⚡ card): look for phones again without dropping anyone in
        the party. The Android side restarts advertising and discovery and keeps every connection. An app from before
@@ -15567,17 +15631,19 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         const had = !!prev;
         // A card is sent again whenever it changes (a new weapon, a level): the member stays the same member, with the
         // time they joined and their last stats, rebuilt against the new weapon.
-        const mem = { card: c, w: weaponFrom(c.id, c.src), stale: c.stale, since: prev ? prev.since : Date.now(),
+        const mem = { card: c, raw: data, w: weaponFrom(c.id, c.src), stale: c.stale, since: prev ? prev.since : Date.now(),
                       statsRaw: prev && !c.stale ? prev.statsRaw : null, stats: null, statsAt: prev ? prev.statsAt : 0,
                       alt: new Set([...((prev && prev.alt) || []), ...moved].filter(x => x !== id)) };
         this.members.set(id, mem);
         if (mem.statsRaw) STATS.derive(mem);
-        if (!had) this.note(`hero card from ${c.name}${c.stale ? " (other version, not joined)" : ""}`);
+        if (!had) this.note(`hero card from ${c.name}${c.stale ? " (other version)" : ""}${PJ.isMate(c.id) ? " (in your party)" : ""}`);
         if (!had && !c.stale && c.duel && this.canSend) setTimeout(() => hint(this.folded() ? "duelFold" : "duel"), 3500);
         TRADE.met(id, c, had);
         STATS.met(id, c, had);
-        if (c.stale) log(`${c.name} is on a different version — both phones need the same update`);
-        else if (!had) { feel("giggle", 3, `${c.name}! Hi hi!`); log(`⚡ ${c.name} (Lv ${c.lv}) joined your party`); vibe(60); SOUND.fx("party"); SOUND.say("party"); SOUND.mood(G && G.wave % 5 === 0 ? "boss" : "party"); }
+        if (c.stale && !had) log(`${c.name} is on a different version — both phones need the same update`);
+        else if (!had && PJ.isMate(c.id)) { feel("giggle", 3, `${c.name}! Hi hi!`); log(`⚡ ${c.name} is here · your party is together`); vibe(60); SOUND.fx("party"); SOUND.mood(G && G.wave % 5 === 0 ? "boss" : "party"); }
+        else if (!had && !c.hid) hint("invite");   // once: the pill already says who is nearby, so no caption each time
+        PJ.met(id, c, had);
         this.syncAllies();
       } else if (type === "leave") {
         const m = this.members.get(id);
@@ -15612,6 +15678,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     stop() {
       S.party = false; save();
       if (window.PartyBridge) try { PartyBridge.stop(); } catch (_) {}
+      // the radio only: the saved party stays, and its friends keep fighting from their last cards
       this.members.clear(); this.state = "off"; this.syncAllies(); DUEL.gone(null); TRADE.gone(null); STATS.party(); this.paint();
     },
     /* Why the link would not start, in the phone's own words. Nearby names the
@@ -15630,43 +15697,64 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       el.party.classList.toggle("on", S.party);
       // The on-screen log is hidden since the minimalist HUD (0.11.0), so anything the player must know to get a
       // party going is said here, on the status line.
-      const live = [...this.members.values()].filter(m => !m.stale), other = [...this.members.values()].filter(m => m.stale);
-      const msg = !S.party && this.state !== "noapp" ? ""
-        : this.state === "noapp" ? "Party works in the Android app"
-        : this.state === "denied" ? `Party was not allowed${this.detail ? ` (${this.detail})` : ""} — tap ⚡ to ask again, or allow it in Settings › Apps › Seedborn Idle › Permissions`
-        : this.state === "noplay" ? "Party needs Google Play services on this phone"
-        : this.state === "error" ? this.whyNot()
-        : live.length && this.folded() && !other.length ? `⚡ ${live.length + 1}`   // owner 5 Dec: folded, "Just '⚡ 2'"
-        : live.length ? `⚡ Party of ${live.length + 1} · +${Math.round((PARTY_GOLD - 1) * 100)}% gold${other.length ? ` · ⚠ ${other.length} more on another version` : ""}`
+      const mates = PJ.mates(), inP = mates.length > 0;
+      const others = [...this.members].filter(([, m]) => !PJ.isMate(m.card.id) && !m.card.hid);
+      const near = others.filter(([, m]) => !m.stale), other = others.filter(([, m]) => m.stale).map(([, m]) => m);
+      const msg = !S.party && this.state !== "noapp" && !inP ? ""
+        : this.state === "noapp" && !inP ? "Party works in the Android app"
+        : S.party && this.state === "denied" ? `Party was not allowed${this.detail ? ` (${this.detail})` : ""} — tap ⚡ to ask again, or allow it in Settings › Apps › Seedborn Idle › Permissions`
+        : S.party && this.state === "noplay" ? "Party needs Google Play services on this phone"
+        : S.party && this.state === "error" ? this.whyNot()
+        : inP && this.folded() && !other.length ? `⚡ ${mates.length + 1}`   // owner 5 Dec: folded, "Just '⚡ 2'"
+        : inP ? `⚡ Party of ${mates.length + 1} · +${Math.round((PARTY_GOLD - 1) * 100)}% gold${near.length ? ` · ${near.length} more nearby` : ""}${other.length ? ` · ⚠ ${other.length} more on another version` : ""}`
+        : !S.party ? ""
+        : near.length && this.folded() ? `⚡ ${near.length} nearby`
+        : near.length ? `⚡ ${near.length} ${near.length > 1 ? "heroes" : "hero"} nearby · tap ⚡ to invite`
         : other.length ? `⚠ ${other.map(m => m.card.name).join(", ")} ${other.length > 1 ? "are" : "is"} here but on a different version. Both phones need the same update`
         : "Looking for heroes nearby… (Bluetooth or same Wi-Fi)";
       el.pstat.textContent = msg;
       el.pstat.hidden = !msg;
-      el.pstat.classList.toggle("live", live.length > 0);
-      el.pstat.classList.toggle("fold", live.length > 0 && this.folded());
-      el.pstat.setAttribute("aria-label", live.length ? (this.folded() ? "Party: tap to show names and Duel" : "Party: tap to hide names") : "Party status: tap for the link log");
-      el.pstat.classList.toggle("bad", this.state === "error" || this.state === "denied" || this.state === "noplay" || (S.party && this.state !== "noapp" && !live.length && other.length > 0));
+      const rows = inP || near.length > 0;
+      el.pstat.classList.toggle("live", inP);
+      el.pstat.classList.toggle("fold", rows && this.folded());
+      el.pstat.setAttribute("aria-label", rows ? (this.folded() ? "Party: tap to show names, Invite and Duel" : "Party: tap to hide names") : "Party status: tap for the link log");
+      el.pstat.classList.toggle("bad", (S.party && (this.state === "error" || this.state === "denied" || this.state === "noplay")) || (S.party && this.state !== "noapp" && !inP && !near.length && other.length > 0));
       if (!msg) el.plog.hidden = true;
-      // One row per hero in the party; the duel button lives on the hero it challenges.
+      // One row per friend in the party (👑 the leader; nearby or when last seen), then one per hero nearby with Invite.
+      // The duel button lives on the hero it challenges, as before.
       el.pmem.innerHTML = "";
-      for (const [id, m] of this.members) {
-        if (m.stale) continue;
-        const row = $("div", "ix-pm", el.pmem);
-        $("span", "", row).textContent = `${m.card.name} · Lv ${m.card.lv}`;
-        if (DUEL.canDuel(id)) {
-          const b = $("button", "", row); b.textContent = "⚔ Duel";
+      const duelBtn = (row, ep) => {
+        if (DUEL.canDuel(ep)) {
+          const b = $("button", "ix-duel-b", row); b.textContent = "⚔ Duel";
           b.disabled = DUEL.busy || TRADE.busy;
-          b.addEventListener("click", () => DUEL.challenge(id));
+          b.addEventListener("click", () => DUEL.challenge(ep));
         } else $("i", "", row).textContent = !this.canSend ? "duels need the newer app here" : "duels need the newer app there";
+      };
+      for (const id of mates) {
+        const ep = PJ.epOf(id), m = ep && this.members.get(ep), c = m ? m.card : PJ.card(id);
+        const row = $("div", "ix-pm mate", el.pmem); row.dataset.hero = id;
+        $("span", "", row).textContent = `${S.pty.lead === id ? "👑 " : ""}${heroName(id)}${c ? ` · Lv ${c.lv}` : ""} · ${m ? "here" : PJ.ago(id)}`;
+        if (m && !m.stale) duelBtn(row, ep);
       }
-      el.pmem.hidden = !S.party || !el.pmem.children.length || this.folded();
+      for (const [ep, m] of near) {
+        const row = $("div", "ix-pm near", el.pmem); row.dataset.hero = m.card.id;
+        $("span", "", row).textContent = `${m.card.name} · Lv ${m.card.lv}`;
+        const why = PJ.whyNot(ep), b = $("button", "ix-inv-b", row);
+        b.textContent = why === "asked" ? "Invited…" : "＋ Invite";
+        b.disabled = !!why;
+        if (why && why !== "asked") b.title = PJ.WHY[why] || "";
+        b.addEventListener("click", () => PJ.invite(ep));
+        duelBtn(row, ep);
+      }
+      el.pmem.hidden = (!S.party && !inP) || !el.pmem.children.length || this.folded();
     },
     /* Owner 5 Dec: "make it minimalist, when connected, to other players, put an option to hide the name lvl and
        dual button"; picked tapping the ⚡ pill to fold, folded showing "Just '⚡ 2'". Remembered on this phone. */
     // Hidden unless he unfolds them (owner 5 Dec: "the default should be that the party details are hidden").
     folded() { return localStorage.getItem(KEY + ".partyFold") !== "0"; },
     fold(on) { localStorage.setItem(KEY + ".partyFold", on ? "1" : "0"); this.paint(); },
-    live() { for (const m of this.members.values()) if (!m.stale) return true; return false; },
+    // Anyone to show under the pill: a friend in the party, or a hero nearby to invite.
+    live() { if (PJ.mates().length) return true; for (const m of this.members.values()) if (!m.stale && !m.card.hid) return true; return false; },
     // The key a hero is known by, for an endpoint that is theirs: the current one, or an older link still open (alt).
     resolve(ep) {
       if (this.members.has(ep)) return ep;
@@ -15693,6 +15781,195 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       }
     },
   };
+  /* ---------- ⚡ joining a party (0.26.0): invite, Accept / Decline, and the party every member keeps ----------
+     Owner 6 Dec, "All recommended": invite + Accept/Decline, no auto-join; the party is saved and lasts through idle
+     play and a closed app; only Leave or Kick ends it; 4 heroes; the one who invited leads, and the longest member
+     leads after them; settings: who can invite me, auto-accept past party, show me nearby, block.
+     S.pty (idle.js cleanPty) is this phone's copy of the party. The leader's copy is the party's: only the leader
+     changes it (v + 1) and sends it to every member in reach (party-roster). Two members who meet compare copies and
+     both keep the newer, so a change made while a phone was away reaches it the next time the two meet. */
+  const PJ = {
+    inv: null,          // the invite on screen: { ep, id, pid }
+    out: new Map(),     // hero id -> { pid, at }: invites sent from here, not answered yet
+    outPid: null,       // the party a solo hero is inviting to: it exists once someone says yes
+    joining: null,      // the party this phone said yes to, until its roster arrives
+    WHY: { in: "already in your party", old: "needs the newer app there", version: "on a different version", lead: "only the party's leader invites",
+           full: "your party is full", asked: "waiting for their answer", gone: "no longer nearby" },
+    me() { return S.seed >>> 0; },
+    lead() { return !S.pty || S.pty.lead === this.me(); },
+    mates() { return S.pty ? S.pty.ids.filter(id => id !== this.me()) : []; },
+    isMate(id) { return !!S.pty && id !== this.me() && S.pty.ids.includes(id); },
+    epOf(id) { for (const [ep, m] of PARTY.members) if (m.card.id === id) return ep; return null; },
+    card(id) { const t = S.pty && S.pty.cards[id], c = t && PARTY.readCard(t); return c && c.id === id ? c : null; },
+    ago(id) {
+      const t = S.pty && S.pty.seen[id]; if (!t) return "apart";
+      const m = Math.max(0, (Date.now() - t) / 60000);
+      return m < 2 ? "seen just now" : m < 90 ? `seen ${Math.round(m)} min ago` : m < 36 * 60 ? `seen ${Math.round(m / 60)} h ago` : `seen ${Math.round(m / 1440)} d ago`;
+    },
+    known(id) { return S.pknown.includes(id); },
+    remember(id) { if (id === this.me() || S.pknown.includes(id)) return; S.pknown.push(id); if (S.pknown.length > 40) S.pknown.shift(); },
+    blocked(id) { return S.popt.block.includes(id); },
+    newPid() { let p = ""; while (p.length < 8) p += Math.floor(Math.random() * 36).toString(36); return p; },
+    // Why this hero cannot be invited now (a key of WHY), or "" when they can.
+    whyNot(ep) {
+      const m = PARTY.members.get(ep); if (!m) return "gone";
+      const id = m.card.id, o = this.out.get(id);
+      if (o && Date.now() - o.at > PJ_WAIT + 5000) this.out.delete(id);
+      if (this.isMate(id)) return "in";
+      if (!PARTY.canSend || !m.card.pj) return "old";
+      if (m.stale) return "version";
+      if (!this.lead()) return "lead";
+      if (this.mates().length >= PARTY_MAX) return "full";
+      if (this.out.has(id)) return "asked";
+      return "";
+    },
+    invite(ep) {
+      const why = this.whyNot(ep);
+      if (why) { if (this.WHY[why]) caption(`⚡ ${this.WHY[why][0].toUpperCase() + this.WHY[why].slice(1)}`, 3, true); return why; }
+      const id = PARTY.members.get(ep).card.id, pid = S.pty ? S.pty.pid : (this.outPid = this.outPid || this.newPid());
+      if (!PARTY.send(ep, { t: "party-inv", pid, n: S.pty ? S.pty.ids.length : 1 })) return "send";
+      this.out.set(id, { pid, at: Date.now() });
+      PARTY.note(`invited ${heroName(id)} to party ${pid}`);
+      caption(`⚡ Invited ${heroName(id)} · waiting for their answer`, 3, true);
+      PARTY.paint(); return "ok";
+    },
+    receive(ep, msg) {
+      const m = PARTY.members.get(ep); if (!m) return;       // nobody whose card this phone has read
+      const id = m.card.id, pid = typeof msg.pid === "string" && /^[a-z0-9]{4,12}$/.test(msg.pid) ? msg.pid : null;
+      if (!pid) return;
+      if (msg.t === "party-inv") this.invited(ep, id, pid);
+      else if (msg.t === "party-yes") this.yes(ep, id, pid, m);
+      else if (msg.t === "party-no" || msg.t === "party-full") {
+        const o = this.out.get(id); if (!o || o.pid !== pid) { if (msg.t === "party-full" && this.joining === pid) { this.joining = null; caption(`⚡ ${heroName(id)}'s party filled up first`, 4, true); } return; }
+        this.out.delete(id); log(`⚡ ${heroName(id)} said no thanks`); PARTY.paint();
+      }
+      else if (msg.t === "party-roster") this.roster(ep, id, msg, pid);
+      else if (msg.t === "party-leave") { if (S.pty && S.pty.pid === pid && this.isMate(id)) { this.remove(id); log(`⚡ ${heroName(id)} left the party`); } }
+      else if (msg.t === "party-kick") { if (S.pty && S.pty.pid === pid && S.pty.lead === id) this.drop(`⚡ ${heroName(id)} removed you from the party`); }
+    },
+    invited(ep, id, pid) {
+      const no = why => { PARTY.send(ep, { t: "party-no", pid }); PARTY.note(`declined ${heroName(id)}'s invite (${why})`); };
+      if (S.pty && S.pty.pid === pid) return;                                     // already in it
+      if (this.blocked(id)) return no("blocked");
+      if (S.popt.who === "none") return no("invites off");
+      if (S.popt.who === "friends" && !this.known(id)) return no("friends only");
+      if (this.inv && this.inv.id !== id) return no("another invite is open");
+      if (S.popt.auto && this.known(id)) return this.accept({ ep, id, pid });
+      this.inv = { ep, id, pid };
+      clearTimeout(this.invT);
+      this.invT = setTimeout(() => { if (this.inv && this.inv.pid === pid) { this.decline(); closeInvite(); } }, PJ_WAIT);
+      vibe(60); SOUND.fx("party");
+      showInvite(this.inv);
+    },
+    accept(inv) {
+      inv = inv || this.inv; if (!inv) return;
+      if (this.inv && this.inv.pid === inv.pid) { this.inv = null; clearTimeout(this.invT); }
+      if (S.pty && S.pty.pid !== inv.pid) this.leave(true);
+      this.joining = inv.pid;
+      PARTY.send(this.epOf(inv.id) || inv.ep, { t: "party-yes", pid: inv.pid });
+      caption(`⚡ Joining ${heroName(inv.id)}'s party…`, 3, true);
+    },
+    decline(block) {
+      const inv = this.inv; if (!inv) return;
+      this.inv = null; clearTimeout(this.invT);
+      PARTY.send(this.epOf(inv.id) || inv.ep, { t: "party-no", pid: inv.pid });
+      if (block) this.block(inv.id, true);
+    },
+    block(id, on) {
+      const b = S.popt.block, i = b.indexOf(id);
+      if (on && i < 0) { b.push(id); if (b.length > 100) b.shift(); } else if (!on && i >= 0) b.splice(i, 1);
+      save(); PARTY.paint();
+    },
+    // The leader's side of a yes: the party exists from the first one.
+    yes(ep, id, pid, m) {
+      const o = this.out.get(id); if (!o || o.pid !== pid) return;                 // an answer to nothing asked from here
+      this.out.delete(id);
+      if ((S.pty && S.pty.pid !== pid) || !this.lead()) return;                  // this phone moved on meanwhile
+      if (this.mates().length >= PARTY_MAX) { PARTY.send(ep, { t: "party-full", pid }); return; }
+      if (!S.pty) { S.pty = { pid, lead: this.me(), v: 1, ids: [this.me()], cards: {}, seen: {} }; this.outPid = null; }
+      S.pty.ids.push(id); S.pty.cards[id] = m.raw; S.pty.seen[id] = Date.now(); S.pty.v++;
+      this.remember(id); save();
+      feel("giggle", 3, `${heroName(id)}! Hi hi!`); log(`⚡ ${heroName(id)} joined your party`); vibe(60); SOUND.fx("party"); SOUND.say("party");
+      this.broadcast(); PARTY.syncAllies(); STATS.party(); PARTY.paint();
+    },
+    // The party as this phone holds it, with every card it has (its own, fresh). Too long for one message: own card only.
+    rosterMsg() {
+      const p = S.pty, cards = {};
+      for (const id of p.ids) { const c = id === this.me() ? PARTY.myCard() : p.cards[id]; if (c) cards[id] = c; }
+      const msg = { t: "party-roster", pid: p.pid, lead: p.lead, v: p.v, ids: p.ids.slice(), cards };
+      return JSON.stringify(msg).length <= MSG_MAX ? msg : { ...msg, cards: { [this.me()]: cards[this.me()] } };
+    },
+    broadcast() { if (!S.pty) return; const msg = this.rosterMsg(); for (const id of this.mates()) { const ep = this.epOf(id); if (ep) PARTY.send(ep, msg); } },
+    roster(ep, from, msg, pid) {
+      const me = this.me(), ids = cleanIds(msg.ids, 4), v = Math.max(1, Math.min(1e6, msg.v | 0));
+      if (!Array.isArray(msg.ids) || ids.length !== msg.ids.length || ids.length < 1 || !ids.includes(msg.lead)) return;
+      const mine = !!S.pty && S.pty.pid === pid;
+      if (!ids.includes(from) && !(mine && S.pty.ids.includes(from))) return;   // only a member speaks for the party (or a leader handing it on)
+      if (!ids.includes(me)) {
+        if (mine && v > S.pty.v) this.drop(`⚡ ${heroName(msg.lead)}'s party went on without you`);
+        return;
+      }
+      if (!mine && this.joining !== pid) { PARTY.send(ep, { t: "party-leave", pid }); return; }   // a party this hero left
+      if (mine && v < S.pty.v) { PARTY.send(ep, this.rosterMsg()); return; }                       // they are behind
+      if (mine && v === S.pty.v) { this.fresh(from); save(); PARTY.syncAllies(); PARTY.paint(); return; }
+      if (ids.length < 2) { if (mine) this.drop("⚡ The party broke up"); return; }
+      const old = mine ? S.pty : null, cards = {}, seen = {};
+      for (const id of ids) {
+        if (id === me) continue;
+        const t = msg.cards && typeof msg.cards[id] === "string" && msg.cards[id].length <= CARD_MAX ? msg.cards[id] : null, c = t && PARTY.readCard(t);
+        const keep = c && c.id === id ? t : old && old.cards[id];
+        if (keep) cards[id] = keep;
+        seen[id] = old && old.seen[id] || 0;
+      }
+      S.pty = { pid, lead: msg.lead, v, ids, cards, seen };
+      this.joining = null; this.outPid = null; this.out.clear();
+      for (const id of ids) { this.remember(id); this.fresh(id); }
+      save();
+      if (!mine) { feel("giggle", 3, `${heroName(msg.lead)}'s party!`); log(`⚡ You joined ${heroName(msg.lead)}'s party`); vibe(60); SOUND.fx("party"); SOUND.say("party"); }
+      PARTY.syncAllies(); STATS.party(); PARTY.paint();
+    },
+    // A mate's card as it arrived live is the one kept for the time apart.
+    fresh(id) {
+      const ep = this.epOf(id), m = ep && PARTY.members.get(ep);
+      if (!this.isMate(id) || !m || !m.raw) return;
+      S.pty.cards[id] = m.raw; S.pty.seen[id] = Date.now();
+    },
+    // A hero came into reach (or sent a new card). A friend in the party: keep the card, and compare party copies.
+    met(ep, c, had) {
+      if (!this.isMate(c.id)) return;
+      this.fresh(c.id); save();
+      if (!had && c.pj && PARTY.canSend) PARTY.send(ep, this.rosterMsg());
+    },
+    // A friend leaves this phone's copy of the party. The leader's copy is the party's: it goes on, one newer.
+    remove(id) {
+      const p = S.pty; if (!p) return;
+      p.ids = p.ids.filter(x => x !== id); delete p.cards[id]; delete p.seen[id];
+      if (p.lead === id) p.lead = p.ids[0];                       // the longest member leads
+      if (p.ids.length < 2) { S.pty = null; log("⚡ Your party is just you now"); }
+      else if (this.lead()) { p.v++; this.broadcast(); }
+      save(); PARTY.syncAllies(); STATS.party(); PARTY.paint();
+    },
+    leave(quiet) {
+      const p = S.pty; if (!p) return;
+      const rest = p.ids.filter(x => x !== this.me());
+      if (this.lead() && rest.length >= 2) {
+        // the leader hands the party on (the longest member leads), and every friend in reach hears it from here
+        const msg = { ...this.rosterMsg(), lead: rest[0], v: p.v + 1, ids: rest };
+        delete msg.cards[this.me()];
+        for (const id of rest) { const ep = this.epOf(id); if (ep) PARTY.send(ep, msg); }
+      } else for (const id of rest) { const ep = this.epOf(id); if (ep) PARTY.send(ep, { t: "party-leave", pid: p.pid }); }
+      S.pty = null; save();
+      if (!quiet) log("⚡ You left the party");
+      PARTY.syncAllies(); STATS.party(); PARTY.paint();
+    },
+    kick(id) {
+      if (!this.lead() || !this.isMate(id)) return;
+      const ep = this.epOf(id); if (ep) PARTY.send(ep, { t: "party-kick", pid: S.pty.pid });
+      log(`⚡ ${heroName(id)} is no longer in your party`);
+      this.remove(id);
+    },
+    drop(line) { S.pty = null; this.joining = null; save(); log(line); PARTY.syncAllies(); STATS.party(); PARTY.paint(); },
+  };
   // Connected: the pill folds the friends' rows away and back. Not yet connected: it opens the link log, as before.
   // Press and hold opens the link log either way: with a friend connected a tap folds, and the log is where a duel
   // or a trade that went wrong is written down, which is exactly when a friend is connected.
@@ -15705,7 +15982,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   el.pstat.addEventListener("contextmenu", e => e.preventDefault());   // a long press is ours, not the browser's menu
   el.pstat.addEventListener("click", () => {
     if (pillHeld) { pillHeld = false; return; }      // the hold already opened the log; it is not also a tap
-    if (S.party && PARTY.live()) { el.plog.hidden = true; PARTY.fold(!PARTY.folded()); return; }
+    if (PARTY.live()) { el.plog.hidden = true; PARTY.fold(!PARTY.folded()); return; }
     el.plog.hidden = !el.plog.hidden; PARTY.paintLog();
   });
   el.plog.addEventListener("click", () => { el.plog.hidden = true; });
@@ -16471,7 +16748,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     },
     // Party formed or emptied: the session's clock and deepest floor start again with the first friend.
     party() {
-      const n = PARTY.count();
+      // heroes together right now (0.26.0: PARTY.count() is the saved party, apart or together)
+      let n = 0; for (const m of PARTY.members.values()) if (!m.stale) n++;
       if (n > 0 && !this.formed) { this.formed = Date.now(); this.floor = G ? G.wave | 0 : 0; }
       else if (n === 0) { this.formed = null; this.floor = 0; }
     },
@@ -16489,11 +16767,11 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   function askParty() {
     // "Tap to try again" means one tap: a link that failed to start is restarted, not switched off.
     if (S.party && (PARTY.state === "error" || PARTY.state === "denied")) { PARTY.start(); return; }
-    if (S.party) { partyCard(); return; }   // in a party: the ⚡ card (Find, Stats, Leave), no longer an instant stop
+    if (S.party || PJ.mates().length) { partyCard(); return; }   // the ⚡ card: the party, Invite, Find, Stats, Settings, Leave
     if (localStorage.getItem(KEY + ".partyAsked")) { PARTY.start(); return; }
     el.ask.innerHTML = "";
     $("div", "ix-ah", el.ask).textContent = "⚡ Party";
-    $("div", "", el.ask).textContent = "Phones near you running Seedborn Idle find each other over Bluetooth or the same Wi-Fi. Their hero fights in your run, yours in theirs, and everyone earns 25% more gold.";
+    $("div", "", el.ask).textContent = "Phones near you running Seedborn Idle find each other over Bluetooth or the same Wi-Fi. Invite a hero; once they accept, their hero fights in your runs and yours in theirs, together or apart, and everyone earns 25% more gold.";
     $("div", "ix-an", el.ask).textContent = "Android will ask for Nearby devices (Location on Android 12 and older). Only your hero's name, level and weapon seed are shared, and only with phones in the room." + (TRADE.on ? " An item is sent only when you choose to give it." : "");
     const row = $("div", "ix-askb", el.ask);
     const no = $("button", "", row); no.textContent = "Not now";
@@ -16502,26 +16780,90 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     go.onclick = () => { el.ask.hidden = true; localStorage.setItem(KEY + ".partyAsked", "1"); PARTY.start(); };
     el.ask.hidden = false;
   }
-  /* The ⚡ card (owner 5 Dec, "In the ⚡ card"): 🔍 Find more players restarts the search and keeps everyone connected;
-     📊 Stats; Leave party. A party holds 4 heroes (you + PARTY_MAX friends; owner: "Keep 4"). */
+  /* The ⚡ card (owner 5 Dec, "In the ⚡ card"; 0.26.0 adds the party you keep): the friends in the party (👑 leads;
+     here or when last seen; the leader can remove one), the heroes nearby with ＋ Invite, then 🔍 Find, 📊 Stats,
+     ⚙️ Settings, Leave party, and switching the ⚡ link off. A party holds 4 heroes (owner: "Keep 4"). */
   function partyCard() {
-    const live = [...PARTY.members.values()].filter(m => !m.stale).length;
+    const mates = PJ.mates(), near = [...PARTY.members].filter(([, m]) => !PJ.isMate(m.card.id) && !m.card.hid && !m.stale);
     el.ask.innerHTML = "";
-    $("div", "ix-ah", el.ask).textContent = live ? `⚡ Party of ${live + 1}` : "⚡ Party";
-    $("div", "", el.ask).textContent = live
-      ? `${live + 1} of ${PARTY_MAX + 1} heroes · +${Math.round((PARTY_GOLD - 1) * 100)}% gold.${live < PARTY_MAX ? " Find looks for more phones nearby; nobody is dropped." : " The party is full."}`
-      : "Looking for heroes nearby (Bluetooth or the same Wi-Fi). Find starts the search again if nobody turns up.";
+    $("div", "ix-ah", el.ask).textContent = mates.length ? `⚡ Party of ${mates.length + 1}` : "⚡ Party";
+    $("div", "", el.ask).textContent = mates.length
+      ? `${mates.length + 1} of ${PARTY_MAX + 1} heroes · +${Math.round((PARTY_GOLD - 1) * 100)}% gold. Your friends fight in your runs even when you are apart, from their last hero card.`
+      : S.party ? "Invite a hero nearby. Once they accept, you stay a party, together or apart, until someone leaves."
+      : "The ⚡ link is off. Find heroes to invite someone nearby.";
+    const list = $("div", "ix-plist", el.ask);
+    for (const id of mates) {
+      const ep = PJ.epOf(id), m = ep && PARTY.members.get(ep), c = m ? m.card : PJ.card(id);
+      const row = $("div", "ix-prow mate", list); row.dataset.hero = id;
+      $("span", "", row).textContent = `${S.pty.lead === id ? "👑 " : ""}${heroName(id)}${c ? ` · Lv ${c.lv}` : ""} · ${m ? "here" : PJ.ago(id)}`;
+      if (PJ.lead()) { const k = $("button", "ix-kick", row); k.textContent = "Remove"; k.onclick = () => { PJ.kick(id); partyCard(); }; }
+    }
+    if (mates.length) $("div", "ix-an", list).textContent = `${PJ.lead() ? "👑 You lead" : `👑 ${heroName(S.pty.lead)} leads`} · the leader invites; if they leave, the longest member leads.`;
+    for (const [ep, m] of near) {
+      const row = $("div", "ix-prow near", list); row.dataset.hero = m.card.id;
+      $("span", "", row).textContent = `${m.card.name} · Lv ${m.card.lv} · nearby`;
+      const why = PJ.whyNot(ep), b = $("button", "go ix-inv-b", row);
+      b.textContent = why === "asked" ? "Invited…" : "＋ Invite"; b.disabled = !!why;
+      b.onclick = () => { PJ.invite(ep); partyCard(); };
+      if (why && why !== "asked") $("i", "", row).textContent = PJ.WHY[why] || "";
+    }
     const row = $("div", "ix-askb ix-pcard", el.ask);
-    const find = $("button", "go", row); find.textContent = "🔍 Find more players";
-    find.disabled = live >= PARTY_MAX;
-    // PARTY.find() (IDLE-LINK) keeps every connection and shows its own caption (searching, or the party is full).
-    find.onclick = () => { el.ask.hidden = true; if (typeof PARTY.find === "function") PARTY.find(); else { PARTY.start(); caption("🔍 Looking for more heroes nearby…"); } };
+    if (S.party) {
+      const find = $("button", mates.length ? "" : "go", row); find.textContent = "🔍 Find more players";
+      // PARTY.find() (IDLE-LINK) keeps every connection and shows its own caption (searching, or the party is full).
+      find.onclick = () => { el.ask.hidden = true; if (typeof PARTY.find === "function") PARTY.find(); else { PARTY.start(); caption("🔍 Looking for more heroes nearby…"); } };
+    } else { const on = $("button", "go", row); on.textContent = "🔍 Find heroes"; on.onclick = () => { el.ask.hidden = true; PARTY.start(); }; }
     const st = $("button", "", row); st.textContent = "📊 Stats";
     st.onclick = () => partyStats();
-    const leave = $("button", "", row); leave.textContent = "Leave party";
-    leave.onclick = () => { el.ask.hidden = true; PARTY.stop(); };
+    const set = $("button", "ix-pset-b", row); set.textContent = "⚙️ Settings";
+    set.onclick = () => partySettings();
+    if (mates.length) {
+      const leave = $("button", "ix-leave", row); leave.textContent = "Leave party";
+      leave.onclick = () => { PJ.leave(); partyCard(); };
+    }
+    if (S.party) { const off = $("button", "ix-off", row); off.textContent = "Turn ⚡ off"; off.onclick = () => { el.ask.hidden = true; PARTY.stop(); }; }
     const close = $("button", "", row); close.textContent = "Close";
     close.onclick = () => { el.ask.hidden = true; };
+    el.ask.hidden = false;
+  }
+  /* The invite (0.26.0): who asks, how big their party is, and three answers. Nothing joins without Accept; an invite
+     nobody answers is declined after PJ_WAIT. */
+  function showInvite(inv) {
+    el.ask.innerHTML = "";
+    $("div", "ix-ah", el.ask).textContent = "⚡ Party invite";
+    $("div", "", el.ask).textContent = `${heroName(inv.id)} invites you to their party. Their heroes fight in your runs and yours in theirs, together or apart, +${Math.round((PARTY_GOLD - 1) * 100)}% gold.`;
+    if (S.pty) $("div", "ix-an", el.ask).textContent = `Accepting leaves your party of ${S.pty.ids.length}.`;
+    const row = $("div", "ix-askb ix-pinv", el.ask);
+    const yes = $("button", "go", row); yes.textContent = "Accept";
+    const no = $("button", "", row); no.textContent = "Decline";
+    const bl = $("button", "", row); bl.textContent = "Block";
+    yes.onclick = () => { el.ask.hidden = true; PJ.accept(); };
+    no.onclick = () => { el.ask.hidden = true; PJ.decline(); };
+    bl.onclick = () => { el.ask.hidden = true; PJ.decline(true); caption(`🚫 ${heroName(inv.id)} can no longer invite you`, 3, true); };
+    el.ask.hidden = false;
+  }
+  function closeInvite() { if (el.ask.querySelector(".ix-pinv")) el.ask.hidden = true; }
+  /* ⚙️ Party settings (owner 6 Dec, P6): who can invite me, auto-accept past party, show me to heroes nearby, blocked. */
+  function partySettings() {
+    const o = S.popt;
+    el.ask.innerHTML = "";
+    $("div", "ix-ah", el.ask).textContent = "⚙️ Party settings";
+    const opt = (label, cur, choices, set) => {
+      const g = $("div", "ix-popt", el.ask); $("div", "ix-an", g).textContent = label;
+      const r = $("div", "ix-askb", g);
+      for (const [v, t] of choices) { const b = $("button", v === cur ? "go" : "", r); b.textContent = t; b.dataset.v = String(v); b.onclick = () => { set(v); save(); PARTY.announce(); partySettings(); }; }
+    };
+    opt("Who can invite me", o.who, [["all", "Everyone"], ["friends", "Past party"], ["none", "Nobody"]], v => { o.who = v; });
+    opt("Accept invites from past party at once", o.auto, [[false, "Ask me"], [true, "Auto-accept"]], v => { o.auto = v; });
+    opt("Show me to heroes nearby", o.show, [[true, "Show"], [false, "Hide"]], v => { o.show = v; });
+    if (o.block.length) {
+      const g = $("div", "ix-popt", el.ask); $("div", "ix-an", g).textContent = "Blocked";
+      for (const id of o.block.slice()) { const r = $("div", "ix-prow", g); $("span", "", r).textContent = heroName(id); const u = $("button", "", r); u.textContent = "Unblock"; u.onclick = () => { PJ.block(id, false); partySettings(); }; }
+    }
+    $("div", "ix-an", el.ask).textContent = "Past party: heroes you have been in a party with. Hidden heroes can still be invited by friends already in their party.";
+    const row = $("div", "ix-askb", el.ask);
+    const back = $("button", "", row); back.textContent = "‹ Back"; back.onclick = () => partyCard();
+    const close = $("button", "go", row); close.textContent = "Close"; close.onclick = () => { el.ask.hidden = true; };
     el.ask.hidden = false;
   }
   /* 📊 Party stats (owner 5 Dec: "show individual stats and show party stats ... which party member is more productive
@@ -16568,8 +16910,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   PARTY.paint = function () {
     partyPaint.apply(this, arguments);
     if (el.ask.hidden) return;
-    if (el.ask.querySelector(".ix-pstats")) { if (S.party) partyStats(); else el.ask.hidden = true; }
-    else if (el.ask.querySelector(".ix-pcard")) { if (S.party) partyCard(); else el.ask.hidden = true; }
+    if (el.ask.querySelector(".ix-pstats")) partyStats();
+    else if (el.ask.querySelector(".ix-pcard")) partyCard();
   };
   el.party.addEventListener("click", askParty);
   window.SEEDBORN_PARTY = PARTY;   // the Android bridge calls SEEDBORN_PARTY.event(type, id, data)
@@ -17425,7 +17767,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     newRun(r);
   }
 
-  window.SEEDBORN_IDLE = { state: S, nextStage, belt: BELT, heroMotion: () => heroM, rollLoot, power, drop, save, settleAway, weaponFrom, heroName, party: PARTY, duel: DUEL, trade: TRADE, stats: STATS, duelRun, duelOf, styleOf,
+  window.SEEDBORN_IDLE = { state: S, nextStage, belt: BELT, heroMotion: () => heroM, rollLoot, power, drop, save, settleAway, weaponFrom, heroName, party: PARTY, pj: PJ, duel: DUEL, trade: TRADE, stats: STATS, duelRun, duelOf, styleOf,
     // 🎒 (0.12.0): `inv` is the trading hook set for IDLE-LINK; the rest are for tests and the console.
     inv: INV.api, bag: INV, itemOf, cleanRec, jewelOf, weaponOf, rollParts, onKills, gearBonus, wpnRec,
     sets: { SETS, SET_P, setFor, setBonus, setOwned, maybeSet, beams: () => FX.loot },
