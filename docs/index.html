@@ -11163,6 +11163,12 @@ body { overscroll-behavior: none; user-select: none; -webkit-user-select: none; 
   80% { opacity: 1; } 100% { opacity: 0; } }
 
 /* 0.9.0: the belt (free potion, mana for Ward and Fury) */
+/* 🎬 the Ultimate meter (0.29.0): a thin bar over the belt in the best skill's colour; full, it glows and pulses */
+.ix-ult { height: 5px; margin: 0 2px 6px; border-radius: 3px; background: #ffffff1a; overflow: hidden; }
+.ix-ult i { display: block; height: 100%; width: calc(var(--u, 0) * 100%); background: var(--uc, #ffd36a); border-radius: 3px; transition: width .2s; }
+.ix-ult.full i { box-shadow: 0 0 10px var(--uc, #ffd36a); animation: ixUlt .6s ease-in-out infinite alternate; }
+@keyframes ixUlt { from { filter: brightness(1); } to { filter: brightness(1.7); } }
+.ix-cine.off svg { opacity: .4; }
 .ix-belt { display: flex; gap: 8px; align-items: stretch; margin: 0 0 8px; }
 .ix-belt button { font: inherit; color: #fff; border: 1px solid #ffffff2e; background: #17131fd9; border-radius: 14px; cursor: pointer; }
 .ix-belt button:disabled { opacity: .45; }
@@ -11739,6 +11745,18 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         noise(t + 0.35, 1.2, { vol: 0.05, freq: 6000, q: 0.5, type: "highpass", sweep: 1.5 });
       }
     },
+    // 🎬 the Ultimate's cut-in (0.29.0): a rising rush of air under a bright stab and a held power chord
+    ult(t) {
+      noise(t, 0.55, { vol: 0.16, freq: 300, q: 0.7, sweep: 9 });
+      tone(N(86), t + 0.1, 0.5, { type: "square", vol: 0.05, glide: 1.5, filter: 5000, wet: 0.4 });
+      [0, 7, 12, 16].forEach(s => tone(N(50 + s), t + 0.18, 1.0, { type: "sawtooth", vol: 0.065, attack: 0.04, filter: 2200, wet: 0.6 }));
+    },
+    // and its strike: a deep boom with a burst of grit and a bright crack on top
+    ultHit(t) {
+      tone(52, t, 0.9, { type: "sine", vol: 0.4, glide: 0.5, wet: 0.4 });
+      noise(t, 0.7, { vol: 0.28, freq: 900, q: 0.5, sweep: 0.3 });
+      noise(t, 0.22, { vol: 0.18, freq: 5000, q: 0.6, type: "highpass" });
+    },
     roar(t) { tone(55, t, 1.3, { type: "sawtooth", vol: 0.22, glide: 0.7, filter: 420, attack: 0.08, wet: 0.5 }); noise(t, 1.1, { vol: 0.16, freq: 300, q: 0.9, sweep: 0.5 }); },
     fall(t) { [67, 63, 60, 55].forEach((n, i) => tone(N(n), t + i * 0.16, 0.45, { type: "triangle", vol: 0.12, wet: 0.5 })); },
     party(t) { [67, 71, 74, 79].forEach((n, i) => tone(N(n), t + i * 0.05, 0.9, { vol: 0.09, wet: 0.7 })); },
@@ -12306,6 +12324,151 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
 })();
 </script>
 <script>
+/* 🎬 The cinema (0.29.0, IDLE-CN). Owner 7 Dec: "make an absolute cinema out of my lock screen. show spell cast banners on
+   ultimate moves ... as well as how ultimates stop everyone", then "Yes, all three": an Ultimate that time-stops the
+   field, a cut-in banner, the lock screen and the app (⚙️ can turn it off in the app), and the bosses' ultimates too.
+   Genre mechanics only: the look is Seedborn's own (a slanted ribbon in the element's colour, the hero close up from
+   our KayKit sheets, the move's name in italic capitals, speed lines), no other game's names, art or layout.
+
+   One overlay canvas over everything, in real time (the cut-in lasts the same at every game speed):
+     CINEMA.play({ name, sub, col, who(g, x, y, px, t), target, onStrike, strike })   true when it started
+     CINEMA.holds()   true while time is stopped: the idle run and the boss fight hold their sims and only draw
+     CINEMA.on        a function the app sets: false = no cut-in (the strike still lands, with its flash and shake)
+   The target canvas is greyed with a CSS filter while time is stopped and shaken with a CSS transform on the strike,
+   so neither renderer has to know. Loaded before idle.js, in its own IIFE. */
+(() => {
+  "use strict";
+  const CUT = 1.2, IN = 0.16, OUT = 0.18, STRIKE = 0.5, GREY = "grayscale(0.88) brightness(0.55) contrast(1.15)";
+  let cv = null, g = null, raf = 0, run = null, W = 0, H = 0, DPR = 1;
+
+  function layer() {
+    if (cv) return;
+    cv = document.createElement("canvas"); cv.className = "cine"; cv.setAttribute("aria-hidden", "true");
+    Object.assign(cv.style, { position: "fixed", left: "0", top: "0", width: "100vw", height: "100vh", pointerEvents: "none", zIndex: "60" });
+    document.body.append(cv); g = cv.getContext("2d");
+  }
+  function size() {
+    DPR = Math.min(2, window.devicePixelRatio || 1); W = window.innerWidth; H = window.innerHeight;
+    if (cv.width !== Math.round(W * DPR) || cv.height !== Math.round(H * DPR)) { cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); }
+  }
+  const ease = p => 1 - Math.pow(1 - Math.max(0, Math.min(1, p)), 3);
+  // a colour a little lighter or darker: "#rrggbb" and k in -1..1
+  function shade(hex, k) {
+    const n = parseInt(String(hex || "#ff8a3a").replace("#", "").padEnd(6, "0").slice(0, 6), 16);
+    const f = c => Math.round(k >= 0 ? c + (255 - c) * k : c * (1 + k));
+    return `rgb(${f(n >> 16 & 255)},${f(n >> 8 & 255)},${f(n & 255)})`;
+  }
+
+  /* the cut-in: t in seconds since it began. The ribbon slides in from the left along a 12° slant, holds with the
+     hero and the name drifting against the speed lines, then slashes off to the right. */
+  function cut(r, t) {
+    const slant = -0.21, bandH = Math.min(230, H * 0.3), cy = H * 0.44;
+    const pin = ease(t / IN), pout = t > CUT - OUT ? ease((t - (CUT - OUT)) / OUT) : 0;
+    const off = (1 - pin) * -W * 1.3 + pout * W * 1.4;
+    g.save();
+    // the dim over the stopped field, a little deeper at the ribbon
+    g.fillStyle = `rgba(4,4,10,${0.35 * pin * (1 - pout)})`; g.fillRect(0, 0, W, H);
+    g.translate(W / 2 + off, cy); g.rotate(slant);
+    const L = Math.hypot(W, H) * 1.2;
+    // the ribbon: the element's colour, darker at its edges, two bright rims
+    const gr = g.createLinearGradient(0, -bandH / 2, 0, bandH / 2);
+    gr.addColorStop(0, shade(r.col, -0.55)); gr.addColorStop(0.5, shade(r.col, -0.1)); gr.addColorStop(1, shade(r.col, -0.6));
+    g.fillStyle = gr; g.fillRect(-L / 2, -bandH / 2, L, bandH);
+    g.fillStyle = "rgba(255,255,255,0.9)"; g.fillRect(-L / 2, -bandH / 2 - 5, L, 3); g.fillRect(-L / 2, bandH / 2 + 2, L, 3);
+    g.fillStyle = shade(r.col, 0.4); g.fillRect(-L / 2, -bandH / 2 - 12, L, 4); g.fillRect(-L / 2, bandH / 2 + 8, L, 4);
+    // speed lines, streaming right to left inside the ribbon
+    g.save(); g.beginPath(); g.rect(-L / 2, -bandH / 2, L, bandH); g.clip();
+    for (let i = 0; i < 26; i++) {
+      const seed = (i * 7919) % 101 / 101, y = -bandH / 2 + seed * bandH, len = 60 + seed * 220;
+      const x = L / 2 - ((t * (1400 + seed * 900) + i * 137) % (L + len));
+      g.globalAlpha = 0.12 + 0.3 * seed; g.fillStyle = "#fff"; g.fillRect(x - L / 2, y, len, 1.5 + seed * 2.5);
+    }
+    g.globalAlpha = 1;
+    // the hero (or the boss) close up, drifting slowly right
+    const px = bandH * 0.95, hx = -W * 0.3 + t * 18, hy = bandH * 0.12;   // the whole hero inside the ribbon, feet near its lower rim
+    g.save(); g.rotate(-slant);   // upright inside the slanted ribbon
+    g.shadowColor = shade(r.col, 0.5); g.shadowBlur = 24;
+    try { if (r.who) r.who(g, hx, hy, px, t); } catch (_) {}
+    g.restore();
+    g.restore();
+    // the name: italic capitals, an outline and a hard shadow, drifting left against the hero
+    const nx = W * 0.06 - t * 22, fs = Math.max(26, Math.min(56, W / Math.max(8, r.name.length) * 1.45));
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = `italic 900 ${fs}px system-ui, "Segoe UI", sans-serif`;
+    g.lineJoin = "round"; g.lineWidth = 7; g.strokeStyle = "rgba(0,0,0,0.85)";
+    g.fillStyle = "rgba(0,0,0,0.5)"; g.fillText(r.name, nx + 4, 5);
+    g.strokeText(r.name, nx, 0);
+    const tg = g.createLinearGradient(0, -fs / 2, 0, fs / 2); tg.addColorStop(0, "#fff"); tg.addColorStop(1, shade(r.col, 0.55));
+    g.fillStyle = tg; g.fillText(r.name, nx, 0);
+    if (r.sub) {
+      g.font = `italic 800 ${Math.round(fs * 0.36)}px system-ui, sans-serif`; g.lineWidth = 4;
+      g.strokeText(r.sub, nx, -fs * 0.82); g.fillStyle = "#fff"; g.fillText(r.sub, nx, -fs * 0.82);
+    }
+    g.restore();
+    // the slash that takes the ribbon off: a white streak along it
+    if (pout > 0 && pout < 1) {
+      g.save(); g.translate(W / 2, cy); g.rotate(slant); g.globalAlpha = 1 - pout;
+      g.fillStyle = "#fff"; g.fillRect(-W * 0.8 + pout * W * 1.6 - 160, -4, 320, 8); g.restore();
+    }
+  }
+  // the strike: a white flash, then a ring of the element's colour opening from the middle
+  function strike(r, t) {
+    const p = t / STRIKE;
+    g.save();
+    g.fillStyle = `rgba(255,255,255,${0.85 * Math.max(0, 1 - p * 2.2)})`; g.fillRect(0, 0, W, H);
+    g.globalAlpha = Math.max(0, 1 - p); g.strokeStyle = shade(r.col, 0.3); g.lineWidth = 18 * (1 - p) + 2;
+    g.beginPath(); g.arc(W / 2, H * 0.5, 40 + p * Math.hypot(W, H) * 0.6, 0, Math.PI * 2); g.stroke();
+    g.restore();
+    const m = 10 * Math.max(0, 1 - p), w = Math.cos(t * 60);
+    if (r.target) r.target.style.transform = m > 0.3 ? `translate(${(w * m).toFixed(1)}px,${((Math.random() * 2 - 1) * m * 0.6).toFixed(1)}px)` : r.tf0;
+  }
+  function grey(r, on) {
+    if (!r.target) return;
+    r.target.style.transition = "filter 0.12s";
+    r.target.style.filter = on ? GREY : r.f0;
+  }
+  function tick(now) {
+    const r = run; if (!r) return;
+    const t = (now - r.t0) / 1000;
+    size(); g.setTransform(DPR, 0, 0, DPR, 0, 0); g.clearRect(0, 0, W, H);
+    if (r.cut && t < CUT) cut(r, t);
+    else {
+      if (!r.struck) { r.struck = true; grey(r, false); if (r.strike !== false) { try { r.onStrike && r.onStrike(); } catch (e) { console.error(e); } if (window.SOUND) SOUND.fx("ultHit"); } }
+      const ts = t - (r.cut ? CUT : 0);
+      if (r.strike === false || ts >= STRIKE) return done();
+      strike(r, ts);
+    }
+    raf = requestAnimationFrame(tick);
+  }
+  function done() {
+    const r = run; run = null; cancelAnimationFrame(raf);
+    if (r && r.target) { r.target.style.transform = r.tf0; r.target.style.filter = r.f0; }
+    if (g) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); }
+  }
+  const CINEMA = {
+    on: () => true,
+    plays: 0,
+    play(o) {
+      if (run) return false;
+      layer();
+      const showCut = CINEMA.on() && !document.hidden;
+      run = { ...o, name: String(o.name || "ULTIMATE").toUpperCase(), t0: performance.now(), cut: showCut, struck: false,
+        f0: o.target ? o.target.style.filter : "", tf0: o.target ? o.target.style.transform : "" };
+      CINEMA.plays++; CINEMA.last = run.name;
+      if (showCut) { grey(run, true); if (window.SOUND) SOUND.fx("ult"); }
+      if (document.hidden) { const r = run; run = null; r.cut = false; if (r.strike !== false && r.onStrike) r.onStrike(); return true; }
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
+      return true;
+    },
+    holds: () => !!(run && run.cut && !run.struck),
+    busy: () => !!run,
+    stop: done,
+  };
+  document.addEventListener("visibilitychange", () => { if (document.hidden && run) { if (!run.struck && run.strike !== false && run.onStrike) { run.struck = true; try { run.onStrike(); } catch (_) {} } done(); } });
+  window.CINEMA = CINEMA;
+})();
+</script>
+<script>
 /* idle.js - Seedborn Idle: the bedside / lock-screen layer.
 
    Appended AFTER Seedborn's own bundle (dist/seedborn-offline.html), so every
@@ -12403,6 +12566,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       // 🛡 Keep (owner 4 Dec: "Filter not to sell the rarest kind", picked a switch starting at Legendary+): the lowest
       // rarity that Sell weaker, the Warden clean-up and a full bag never sell. "" = off.
       keep: ["", "ultra", "legend", "mythic", "unique"].includes(d.keep) ? d.keep : "legend",
+      // 🎬 the Ultimate's cut-in in the app (owner 7 Dec, "the app can turn it off in ⚙️"); the lock screen always plays it
+      cine: d.cine !== false,
       // 🧹 The loot filter (owner 7 Dec, "all recommended", against a full bag and stash): the lowest rarity a drop must
       // have to be kept; below it, and a set piece he already owns a stronger copy of, it turns into gold where it fell.
       // "" = off (the default). 🛡 Keep and an upgrade that goes on by itself always win.
@@ -13377,6 +13542,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     const dt = Math.min((now - prev) / 1000, 0.25);
     prev = now;
     if (window.SEEDBORN_PAUSED) return;   // the boss fight (web/boss.js) holds the idle run while it is up
+    // 🎬 time stops under the Ultimate's cut-in: nothing moves, so the field is not redrawn (the last frame stays, greyed)
+    if (G && window.CINEMA && CINEMA.holds()) return;
     if (G && !G.dead && SK.wait(dt)) { draw(); paintHud(); DG.hud(); return; }   // ⬆ the level-up cards hold it too, 5 s at most
     if (!G || G.dead) { if (G && G.dead && !G.idleEnded) { G.idleEnded = true; setTimeout(endOfRun, 900); } if (G) draw(); paintHud(); return; }
     acc += dt * S.speed;
@@ -13394,10 +13561,12 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         if (++G.handSteps === HAND_STEPS) { G.hand = true; log("✋ You are steering — let go and the hero fights on"); }
       } else REPLAY.bot(G);
       const k0 = G.kills, foes0 = G.foes.length ? G.foes.slice() : null;
+      let hp0 = 0; if (foes0) for (const f of foes0) hp0 += Math.max(0, f.hp);
       DG.tick();
       update(STEP);
       BELT.step(STEP, G.kills - k0);
       if (G) SK.step(STEP, G.kills - k0);
+      if (G) { let hp1 = 0; if (foes0) for (const f of foes0) hp1 += Math.max(0, f.hp); ULT.gain(G.kills - k0, Math.max(0, hp0 - hp1)); ULT.step(); }
       if (G.kills > k0) { onKills(G.kills - k0, foes0); DAY.note("kills", G.kills - k0); GEMS.kills(G.kills - k0); EMP.kills(G.kills - k0, { x: G.px, y: G.py }); }   // gold piles and item drops, on the app's own stream
       // 🚪 a floor ends when its miniboss is down; past the door only the dungeon boss lets the hero through
       if (G.dungeon && G.wave > DG.door()) { DG.cleared(DG.door(), true); G.wave = DG.door(); G.foes.length = 0; queueWave(); G.mini = false; lastWave = G.wave; }
@@ -13487,6 +13656,176 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     ctx.fillStyle = "#fff"; ctx.globalAlpha = 0.85;
     ctx.beginPath(); ctx.arc(x, y, 1.6, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
   }
+  /* ---------- 🎯 shots shaped by the weapon, skills and auras drawn (0.29.0) ----------
+     Owner 7 Dec: "like in archero, the projectile changes based on the weapon used. aoe effects also show up with graphics
+     on the screen and aura also show on the screen." Seedborn's eight weapon bases each get their own shot (a Repeater's
+     tracer, a Scattergun's pellets, a Railspike's beam ...), in the bullet's element colour; a party hero's shots follow
+     their own weapon. The skills draw what they do (a meteor falling, a ring of ice, lightning between foes, a whirlwind,
+     a wave, a poison cloud, stone plates, a shield, flames) and a worn aura turns slowly round the hero with its runes.
+     Drawing only: the sim, its streams and the replays are untouched. */
+  const SHOT_BASES = ["Repeater", "Scattergun", "Railspike", "Arcthrower", "Flakcannon", "Lance", "Orbiter", "Sidearm"];
+  const shotKind = new WeakMap();   // a bullet's stats object -> its weapon base
+  function shotBase(b) {
+    if (!b.bs) return "Sidearm";
+    let k = shotKind.get(b.bs);
+    if (k) return k;
+    if (b.bs === G.stats) k = G.w && G.w.base && G.w.base.id;
+    else for (const al of G.allies) if (al.stats === b.bs) { k = SHOT_BASES.find(x => String(al.weapon || "").includes(x)); break; }
+    k = SHOT_BASES.includes(k) ? k : "Sidearm";
+    shotKind.set(b.bs, k);
+    return k;
+  }
+  function shot(b, col) {
+    const v = Math.hypot(b.vx || 0, b.vy || 0) || 1, ux = (b.vx || 0) / v, uy = (b.vy || 0) / v, x = b.x, y = b.y;
+    const line = (len, w, c0) => {
+      const g = ctx.createLinearGradient(x - ux * len, y - uy * len, x, y);
+      g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, c0);
+      ctx.strokeStyle = g; ctx.lineWidth = w; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(x - ux * len, y - uy * len); ctx.lineTo(x, y); ctx.stroke();
+    };
+    const dot = (r, c0, a = 1) => { ctx.globalAlpha = a; ctx.fillStyle = c0; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; };
+    ctx.globalAlpha = 0.95;
+    switch (shotBase(b)) {
+      case "Repeater":   // a quick tracer dart
+        line(11, 2.5, col); dot(1.4, "#fff"); break;
+      case "Scattergun":   // round pellets, no tail
+        glow(x, y, 6, col, 0.8); dot(2.4, col); dot(1.1, "#fff"); break;
+      case "Railspike":   // a long white-hot beam with a coloured sheath
+        line(70, 6, col); line(60, 2, "#fff"); glow(x, y, 10, col, 0.9); break;
+      case "Arcthrower": {   // a crackling spark, re-jagged every frame
+        ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y);
+        for (let i = 1; i <= 4; i++) { const d = i * 5, j = (Math.random() - 0.5) * 7; ctx.lineTo(x - ux * d - uy * j, y - uy * d + ux * j); }
+        ctx.stroke(); glow(x, y, 8, col, 0.9); dot(1.5, "#fff"); break;
+      }
+      case "Flakcannon":   // a fat shell trailing sparks
+        line(16, 5, col); glow(x, y, 12, col, 0.7); dot(4.5, col); dot(2.2, "#fff2c0");
+        if (Math.random() < 0.5) dot(1.2, "#ffd76a", 0.8); break;
+      case "Lance": {   // a spear of light: a shaft and a head
+        line(30, 3, col);
+        ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(x + ux * 7, y + uy * 7); ctx.lineTo(x - uy * 4, y + ux * 4); ctx.lineTo(x + uy * 4, y - ux * 4); ctx.closePath(); ctx.fill();
+        glow(x, y, 9, col, 0.7); break;
+      }
+      case "Orbiter": {   // an orb with a mote circling it
+        const a = (G.t * 14 + (b.x + b.y) * 0.05) % (Math.PI * 2);
+        glow(x, y, 11, col, 0.85); dot(3.4, col); dot(1.6, "#fff");
+        ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x + Math.cos(a) * 7, y + Math.sin(a) * 7, 1.6, 0, Math.PI * 2); ctx.fill(); break;
+      }
+      default:   // Sidearm: the classic bolt
+        bolt(x, y, b.vx, b.vy, col);
+    }
+    if (b.crit) glow(x, y, 9, "#fff", 0.5);
+    ctx.globalAlpha = 1;
+  }
+
+  /* skill visuals: G.vfx holds { k, x, y, t0, dur, col, ... }; draw() paints them over the field, under the foes */
+  function vfx(k, x, y, dur, col, more) { if (G) (G.vfx || (G.vfx = [])).push({ k, x, y, t0: G.t, dur, col, ...more }); }
+  function drawVfx() {
+    if (!G.vfx || !G.vfx.length) return;
+    G.vfx = G.vfx.filter(v => G.t - v.t0 < v.dur);
+    for (const v of G.vfx) {
+      const p = (G.t - v.t0) / v.dur, a = 1 - p;
+      ctx.save();
+      switch (v.k) {
+        case "meteor": {   // the fall (first 30%), then the crater's fire
+          if (p < 0.3) {
+            const q = p / 0.3, sx = v.x - 160 * (1 - q), sy = v.y - 260 * (1 - q);
+            ctx.globalCompositeOperation = "lighter";
+            const g = ctx.createLinearGradient(sx - 50, sy - 80, sx, sy); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, v.col);
+            ctx.strokeStyle = g; ctx.lineWidth = 9; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(sx - 50, sy - 80); ctx.lineTo(sx, sy); ctx.stroke();
+            glow(sx, sy, 22, "#ffd76a", 0.9);
+          } else {
+            const q = (p - 0.3) / 0.7;
+            ctx.globalCompositeOperation = "lighter"; glow(v.x, v.y, v.r * (0.6 + 0.5 * q), v.col, 0.75 * (1 - q));
+            ctx.strokeStyle = "#ffd76a"; ctx.globalAlpha = 1 - q; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(v.x, v.y, v.r * (0.4 + 0.8 * q), 0, Math.PI * 2); ctx.stroke();
+            for (let i = 0; i < 8; i++) { const an = i * 0.785 + v.t0, d = v.r * q * 1.1; glow(v.x + Math.cos(an) * d, v.y + Math.sin(an) * d * 0.7, 6, "#ffb347", 1 - q); }
+          }
+          break;
+        }
+        case "nova": {   // a ring of ice shards opening out
+          ctx.globalCompositeOperation = "lighter";
+          const r = v.r * (0.2 + 0.8 * Math.sqrt(p));
+          ctx.fillStyle = "#e8f7ff"; ctx.globalAlpha = a;
+          for (let i = 0; i < 14; i++) {
+            const an = i / 14 * Math.PI * 2, cx = v.x + Math.cos(an) * r, cy = v.y + Math.sin(an) * r;
+            ctx.beginPath(); ctx.moveTo(cx + Math.cos(an) * 9, cy + Math.sin(an) * 9); ctx.lineTo(cx - Math.sin(an) * 3, cy + Math.cos(an) * 3); ctx.lineTo(cx + Math.sin(an) * 3, cy - Math.cos(an) * 3); ctx.fill();
+          }
+          glow(v.x, v.y, r, v.col, 0.35 * a);
+          break;
+        }
+        case "chain": {   // jagged lightning along the jumps
+          ctx.globalCompositeOperation = "lighter"; ctx.strokeStyle = v.col; ctx.globalAlpha = a; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(v.pts[0].x, v.pts[0].y);
+          for (let i = 1; i < v.pts.length; i++) {
+            const A0 = v.pts[i - 1], B0 = v.pts[i];
+            for (let s = 1; s <= 4; s++) { const f = s / 4, j = s < 4 ? (Math.random() - 0.5) * 16 : 0; ctx.lineTo(A0.x + (B0.x - A0.x) * f + j, A0.y + (B0.y - A0.y) * f - j); }
+          }
+          ctx.stroke(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1; ctx.stroke();
+          for (const q of v.pts) glow(q.x, q.y, 14, v.col, a);
+          break;
+        }
+        case "cyclone": {   // arcs of wind wheeling round the hero for as long as it lasts
+          ctx.globalCompositeOperation = "lighter"; ctx.strokeStyle = v.col; ctx.lineCap = "round";
+          const fade = Math.min(1, (1 - p) * 6, p * 10);
+          for (let i = 0; i < 5; i++) {
+            const an = G.t * 9 + i * 1.257, r = 40 + 14 * i;
+            ctx.globalAlpha = 0.55 * fade; ctx.lineWidth = 4 - i * 0.5;
+            ctx.beginPath(); ctx.arc(G.px, G.py, r, an, an + 1.4); ctx.stroke();
+          }
+          break;
+        }
+        case "tidal": {   // a wave breaking outward, a white crest on a coloured swell
+          const r = v.r * Math.sqrt(p);
+          ctx.globalAlpha = a; ctx.lineWidth = 14 * a + 2; ctx.strokeStyle = v.col;
+          ctx.beginPath(); ctx.arc(v.x, v.y, r, 0, Math.PI * 2); ctx.stroke();
+          ctx.lineWidth = 3; ctx.strokeStyle = "#fff"; ctx.beginPath(); ctx.arc(v.x, v.y, r + 6, 0, Math.PI * 2); ctx.stroke();
+          break;
+        }
+        case "venom": {   // a cloud with bubbles rising and popping
+          const fade = Math.min(1, (1 - p) * 5, p * 8);
+          glow(v.x, v.y, v.r * 1.15, v.col, 0.38 * fade);
+          ctx.fillStyle = v.col;
+          for (let i = 0; i < 9; i++) {
+            const ph = (G.t * 0.9 + i * 0.37) % 1, an = i * 2.4, d = v.r * 0.7 * ((i * 37) % 10) / 10;
+            ctx.globalAlpha = fade * (1 - ph) * 0.8;
+            ctx.beginPath(); ctx.arc(v.x + Math.cos(an) * d, v.y + Math.sin(an) * d * 0.6 - ph * 18, 2 + ph * 4, 0, Math.PI * 2); ctx.fill();
+          }
+          break;
+        }
+        case "skin": {   // stone plates closing round the hero
+          ctx.fillStyle = v.col; ctx.globalAlpha = 0.75 * a;
+          const r = 34 - 10 * Math.min(1, p * 3);
+          for (let i = 0; i < 6; i++) { const an = i * 1.047 + 0.3; ctx.save(); ctx.translate(G.px + Math.cos(an) * r, G.py + Math.sin(an) * r); ctx.rotate(an); ctx.fillRect(-4, -8, 8, 16); ctx.restore(); }
+          break;
+        }
+        case "ward": case "fury": break;   // their lasting look is drawn from G.wardT / G.furyT below
+      }
+      ctx.restore();
+    }
+  }
+  // the lasting looks round the hero: Ward a hex shield, Fury flames, Stone Skin a grey sheen, a set's aura its runes
+  function drawAuras(hx, hy) {
+    const t = G.t;
+    if (G.wardT > 0) {
+      ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.strokeStyle = "#9fd6ff"; ctx.lineWidth = 2; ctx.globalAlpha = 0.5 + 0.15 * Math.sin(t * 6);
+      ctx.beginPath(); for (let i = 0; i <= 6; i++) { const an = i * 1.047 + t * 0.6; ctx[i ? "lineTo" : "moveTo"](hx + Math.cos(an) * 48, hy + Math.sin(an) * 48); } ctx.stroke(); ctx.restore();
+    }
+    if (G.furyT > 0) {
+      ctx.save(); ctx.globalCompositeOperation = "lighter";
+      for (let i = 0; i < 7; i++) { const ph = (t * 1.6 + i / 7) % 1, an = i * 0.9; glow(hx + Math.cos(an) * 16, hy + 10 - ph * 40, 9 * (1 - ph) + 2, i % 2 ? "#ff7a2a" : "#ffd76a", 0.7 * (1 - ph)); }
+      ctx.restore();
+    }
+    if (G.skinT > 0) glow(hx, hy, 34, "#b9a78a", 0.22);
+    if (G.aura) {   // a worn set's aura: its runes turning on the ground round the hero, at the aura's real reach
+      const r = G.aura.rad, col = G.auraCol || (G.w && G.w.el.col) || "#fff";
+      ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.strokeStyle = col; ctx.fillStyle = col;
+      ctx.globalAlpha = 0.28; ctx.lineWidth = 1.5; ctx.setLineDash([6, 10]); ctx.lineDashOffset = -t * 20;
+      ctx.beginPath(); ctx.ellipse(hx, hy + 8, r, r * 0.55, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      for (let i = 0; i < 6; i++) { const an = t * 0.5 + i * 1.047; ctx.globalAlpha = 0.55; ctx.beginPath(); ctx.arc(hx + Math.cos(an) * r, hy + 8 + Math.sin(an) * r * 0.55, 2.5, 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
+    }
+  }
+
   /* ---------- 🔋 the battery beside the lock-screen clock ----------
      Owner 6 Dec: "also show battery percentage on the lockscreen game". The app reads it through LockBridge.battery();
      a browser that has navigator.getBattery() uses that; anything else shows nothing. Read at most every 20 s. */
@@ -13571,6 +13910,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   function arena() {
     drawStage();
     if (G.aura) glow(heroM.x ?? G.px, heroM.y ?? G.py, G.aura.rad, G.auraCol || G.w.el.col, 0.16 + 0.06 * Math.sin(G.t * 2.1));
+    drawAuras(heroM.x ?? G.px, heroM.y ?? G.py);
+    drawVfx();
     ctx.globalCompositeOperation = "lighter";
     for (const e of G.fx) glow(e.x, e.y, e.r, e.col, Math.max(0, 1 - e.t) * 0.45);
     if (G.wardT > 0) glow(G.px, G.py, 58, "#7fc4ff", 0.35 + 0.1 * Math.sin(performance.now() / 160));
@@ -13580,7 +13921,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     // Shots as glowing bolts with a short tail - Seedborn draws some bullets as a ring and a dot.
     ctx.globalCompositeOperation = "lighter";
     for (const sh of G.shots) bolt(sh.x, sh.y, sh.vx, sh.vy, FOE_TYPES.archer.col2);
-    for (const b of G.bullets) bolt(b.x, b.y, b.vx, b.vy, (b.el && b.el.col) || "#fff");
+    for (const b of G.bullets) shot(b, (b.el && b.el.col) || "#fff");
     ctx.globalCompositeOperation = "source-over";
     ctx.globalAlpha = 1;
     drawAvatarSprite(ctx, AVATAR.cur, G.px, G.py, 11, Math.atan2(G.aimy, G.aimx));
@@ -13677,7 +14018,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
           <div class="ix-hpbox"><div class="ix-bar ix-hp"><i></i></div><span class="ix-hpn"></span></div>
           <div class="ix-stats"><span class="ix-gold">0</span><span class="ix-fl">🏰 <b>1</b></span><span class="ix-kl">💀 <b>0</b></span><span class="ix-best">🏆 0</span></div></div></div>
       <div class="ix-btns"><button class="ix-speed" aria-label="Speed">¾×</button><button class="ix-menu" aria-label="Settings" aria-expanded="false">${ICON.gear}</button>
-        <div class="ix-sys" hidden><button class="ix-snd" aria-label="Sound"></button><button class="ix-lock" aria-label="Lock screen">${ICON.lock}<span>Lock screen</span></button><button class="ix-get" aria-label="Get the game and updates">${ICON.get}<span>Get the app · updates</span></button><button class="ix-save" aria-label="Back up or restore your hero" hidden>${ICON.save}<span>Back up · restore</span></button><button class="ix-help" aria-label="Guide">${ICON.help}<span>Guide</span></button></div></div>
+        <div class="ix-sys" hidden><button class="ix-snd" aria-label="Sound"></button><button class="ix-lock" aria-label="Lock screen">${ICON.lock}<span>Lock screen</span></button><button class="ix-get" aria-label="Get the game and updates">${ICON.get}<span>Get the app · updates</span></button><button class="ix-save" aria-label="Back up or restore your hero" hidden>${ICON.save}<span>Back up · restore</span></button><button class="ix-cine" aria-label="Ultimate cut-ins"></button><button class="ix-help" aria-label="Guide">${ICON.help}<span>Guide</span></button></div></div>
     </div>
     <div class="ix-say" hidden></div>
     <div class="ix-stage" hidden></div>
@@ -13693,6 +14034,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     <div class="ix-guide" hidden></div>
     <div class="ix-draft" hidden></div>
     <div class="ix-bottom">
+      <div class="ix-ult" role="img" aria-label="Ultimate 0%"><i></i></div>
       <div class="ix-belt">
         <button class="ix-cast" aria-label="Skills: Auto or Manual"></button>
         <button class="ix-flask" aria-label="Potion">${ICON.potion}<span class="ix-pips"><i></i><i></i><i></i></span><em></em></button>
@@ -13712,7 +14054,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     weapon: q(".ix-weapon"), log: q(".ix-log"), fl: q(".ix-fl b"), kl: q(".ix-kl b"), help: q(".ix-help"), guide: q(".ix-guide"), speed: q(".ix-speed"),
     name: q(".ix-name"), party: q(".ix-party"), lock: q(".ix-lock"), get: q(".ix-get"), stage: q(".ix-stage"), say: q(".ix-say"), portBox: q(".ix-port"), pstat: q(".ix-pstat"), pmem: q(".ix-pmem"),
     plog: q(".ix-plog"), flask: q(".ix-flask"), pips: root.querySelectorAll(".ix-pips i"), flaskT: q(".ix-flask em"),
-    acts: root.querySelectorAll(".ix-act"), cast: q(".ix-cast"), draft: q(".ix-draft"), ask: q(".ix-ask"), duel: q(".ix-duel"), hand: q(".ix-hand"),
+    acts: root.querySelectorAll(".ix-act"), cast: q(".ix-cast"), ult: q(".ix-ult"), cine: q(".ix-cine"), draft: q(".ix-draft"), ask: q(".ix-ask"), duel: q(".ix-duel"), hand: q(".ix-hand"),
   };
   el.name.textContent = heroName(S.seed);
   el.speed.textContent = paceLabel();
@@ -13732,6 +14074,12 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   // the gear shows what its items would: the guide's first-time glow, a new update's dot
   const gearMark = () => menuBtn.classList.toggle("new", !!sysEl.querySelector(".ix-help.new, .ix-get.up"));
   new MutationObserver(gearMark).observe(sysEl, { subtree: true, attributes: true, attributeFilter: ["class"] });
+  // 🎬 the cut-in switch (owner 7 Dec): the app can turn it off; the lock screen always plays it
+  const CLAP = SVG('<path d="M4 9h16v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM3.6 7.6 18.5 3.7l.6 2.2L4.2 9.8z"/>');
+  const cinePaint = () => { el.cine.innerHTML = `${CLAP}<span>Ultimate cut-ins · ${S.cine ? "On" : "Off"}</span>`; el.cine.classList.toggle("off", !S.cine); };
+  cinePaint();
+  el.cine.addEventListener("click", e => { e.stopPropagation(); S.cine = !S.cine; cinePaint(); save(); log(S.cine ? "🎬 Ultimate cut-ins on" : "🎬 Ultimate cut-ins off · the strike still lands"); });
+  if (window.CINEMA) CINEMA.on = () => WALL || S.cine !== false;
   el.speed.addEventListener("click", () => { S.speed = PACES[(PACES.indexOf(S.speed) + 1) % PACES.length]; el.speed.textContent = paceLabel(); save(); });
 
   const fmt = n => Math.round(n).toLocaleString();
@@ -13762,6 +14110,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     lowhp: "🧪 Health is low · tap the potion",
     noflask: "🧪 Potions refill over time and after each Warden",
     draft: "⬆ Level up! Pick a card · passives last the run, actives fill the 3 slots by the potion",
+    ult: "🎬 Ultimate! Kills fill the meter over the skills · it fires itself when the field is full · ⚙️ turns the cut-in off",
     acts: "✨ Skills cast themselves on Auto · tap the button left of the potion for Manual and cast them yourself",
     warden: "👑 A Warden guards every 5th floor · beat it for a new stage",
     fell: "💤 Your hero rests, then starts a new run · gold buys upgrades by itself",
@@ -14181,19 +14530,23 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     }
     // each returns false when there is nothing to cast at, and keeps its cooldown
     const CAST = {
-      meteor(lv) { const t = crowd(75, 320); if (!t) return false; const c = col(A("meteor"));
+      meteor(lv) { const t = crowd(75, 320); if (!t) return false; const c = col(A("meteor")); vfx("meteor", t.x, t.y, 0.9, c, { r: 75 + 5 * lv });
         for (const f of near(t.x, t.y, 75 + 5 * lv)) hurt(f, hit() * 10 * pow(lv)); ring(t.x, t.y, 90, c); ring(t.x, t.y, 50, "#ffd76a"); return true; },
       nova(lv) { const fs = near(G.px, G.py, 130); if (!fs.length) return false;
+        vfx("nova", G.px, G.py, 0.6, col(A("nova")), { r: 135 });
         for (const f of fs) { hurt(f, hit() * 3 * pow(lv)); freeze(f, 1.5 + 0.3 * lv); } ring(G.px, G.py, 135, col(A("nova"))); return true; },
       chain(lv) { let f = closest(G.px, G.py, 260); if (!f) return false; const seen = new Set(), c = col(A("chain"));
-        for (let n = 0; f && n < 3 + lv; n++) { seen.add(f); hurt(f, hit() * 4 * pow(lv)); ring(f.x, f.y, 26, c); f = closest(f.x, f.y, 150, seen); } return true; },
-      cyclone(lv) { if (!near(G.px, G.py, 160).length) return false; G.skZones.push({ k: "cyclone", lv, until: G.t + 4, next: 0, every: 0.25 }); return true; },
+        const pts = [{ x: G.px, y: G.py }];
+        for (let n = 0; f && n < 3 + lv; n++) { seen.add(f); pts.push({ x: f.x, y: f.y }); hurt(f, hit() * 4 * pow(lv)); ring(f.x, f.y, 26, c); f = closest(f.x, f.y, 150, seen); }
+        vfx("chain", G.px, G.py, 0.35, c, { pts }); return true; },
+      cyclone(lv) { if (!near(G.px, G.py, 160).length) return false; G.skZones.push({ k: "cyclone", lv, until: G.t + 4, next: 0, every: 0.25 }); vfx("cyclone", G.px, G.py, 4, col(A("cyclone"))); return true; },
       skin(lv) { if (G.skinT > 0) return false; G.skinAdd = Math.max(0, Math.min(0.9 - G.dr, 0.5)); G.dr += G.skinAdd; G.skinT = 5 + 0.5 * (lv - 1);
+        vfx("skin", G.px, G.py, 0.8, col(A("skin")));
         G.hp = Math.min(G.hpMax, G.hp + G.hpMax * 0.06 * pow(lv)); ring(G.px, G.py, 60, col(A("skin"))); return true; },
       tidal(lv) { const fs = near(G.px, G.py, 160); if (!fs.length) return false;
         for (const f of fs) { hurt(f, hit() * 3.5 * pow(lv)); const d = Math.hypot(f.x - G.px, f.y - G.py) || 1, m = foeMass(f) * 80; f.x += (f.x - G.px) / d * m; f.y += (f.y - G.py) / d * m; }
-        ring(G.px, G.py, 165, col(A("tidal"))); return true; },
-      venom(lv) { const t = crowd(75, 300); if (!t) return false; G.skZones.push({ k: "venom", lv, x: t.x, y: t.y, until: G.t + 5, next: 0, every: 0.5 }); return true; },
+        vfx("tidal", G.px, G.py, 0.6, col(A("tidal")), { r: 165 }); ring(G.px, G.py, 165, col(A("tidal"))); return true; },
+      venom(lv) { const t = crowd(75, 300); if (!t) return false; G.skZones.push({ k: "venom", lv, x: t.x, y: t.y, until: G.t + 5, next: 0, every: 0.5 }); vfx("venom", t.x, t.y, 5, col(A("venom")), { r: 75 }); return true; },
       ward: lv => BELT.ward(lv),
       fury: lv => BELT.fury(lv),
     };
@@ -14336,11 +14689,82 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         b.disabled = !d;
         b.setAttribute("aria-label", d ? `${d.name} Lv ${a.lv}` : `Skill ${i + 1}: empty`);
       });
+      const um = live ? Math.min(1, G.ultM || 0) : 0, ub = ULT.best(), uc = live ? ULT.colOf(ub) : "#ffd36a";
+      el.ult.style.setProperty("--u", um.toFixed(3)); el.ult.style.setProperty("--uc", uc);
+      el.ult.classList.toggle("full", um >= 1);
+      el.ult.setAttribute("aria-label", `Ultimate ${Math.round(um * 100)}%` + (ub ? ` · ${ULT.NAMES[ub.id]}` : ""));
       if (el.cast.dataset.mode !== S.cast) { el.cast.innerHTML = S.cast === "auto" ? ICON.auto : ICON.hand; el.cast.dataset.mode = S.cast; }
       el.cast.classList.toggle("on", S.cast === "auto");
     }
     return { ACTS, level, wait, step, cast, close, paint, draft, take, pick, open: () => !!card };
   })();
+  /* ---------- 🎬 the Ultimate (0.29.0, IDLE-CN 1) ----------
+     Owner 7 Dec, "Yes, all three": a meter that kills and damage fill; about once a minute the hero lets go a move that
+     hits every foe on the field, named for the best skill slotted (its element's colour), with the cinema's cut-in
+     (web/cinema.js): time stops, a ribbon slashes across with the hero close up and the move's name, then the strike.
+     It casts itself, in 🤖 Auto and ✋ Manual alike, when the field is worth it (3 foes, or a miniboss). Its numbers are
+     a share of one bullet's damage, as the skills' are. */
+  const ULT = (() => {
+    const NAMES = {
+      meteor: "Meteor Storm", nova: "Absolute Frost", chain: "Thousand Thunders", cyclone: "Sky Render", skin: "Mountain's Wrath",
+      tidal: "Drowning Deep", venom: "Plague Bloom", ward: "Aegis Burst", fury: "Berserk Horizon",
+    };
+    // ~32 kills, or ~400 bullets' worth of damage: a new hero at ¾ speed fills it in about a minute (measured 7 Dec);
+    // never twice within 40 s of the run, so a strong hero does not make it a spam
+    const KILL = 1 / 32, DMG = 1 / 400, HIT = 24, GAP = 40;
+    // the best slotted skill: the highest level, an element's skill before Ward and Fury
+    function best() {
+      const acts = (G && G.acts) || [];
+      return acts.slice().sort((a, b) => b.lv - a.lv || (SK.ACTS.find(x => x.id === b.id).el ? 1 : 0) - (SK.ACTS.find(x => x.id === a.id).el ? 1 : 0))[0] || null;
+    }
+    function colOf(a) {
+      const d = a && SK.ACTS.find(x => x.id === a.id), e = d && d.el && ELEMENTS.find(x => x.id === d.el);
+      return e ? e.col : (G.w && G.w.el && G.w.el.col) || "#ffd36a";
+    }
+    function gain(kills, dmg) {
+      if (!G || G.dead) return;
+      G.ultM = Math.min(1, (G.ultM || 0) + kills * KILL + dmg / Math.max(1, G.stats.dmg) * DMG);
+    }
+    const worth = () => G.foes.length >= 3 || G.foes.some(f => f.mini);
+    function step() {
+      if (!G || G.dead || (G.ultM || 0) < 1 || !worth() || window.CINEMA && CINEMA.busy()) return;
+      if (G.t - (G.ultAt || -1e9) < GAP) return;
+      fire();
+    }
+    function fire() {
+      const a = best(), lv = a ? a.lv : 1, col = colOf(a), name = a ? NAMES[a.id] : "Hero's Verdict";
+      G.ultM = 0; G.ultAt = G.t; G.ults = (G.ults || 0) + 1;
+      const strike = () => {
+        if (!G || G.dead) return;
+        const dmg = Math.max(1, G.stats.dmg) * HIT * (1 + 0.25 * (lv - 1));
+        for (const f of G.foes.slice()) { foeHurt(f, f.mini ? dmg * 0.6 : dmg); f.hit = 0.15; f.lastHit = null; f.lastHitBoom = false; vfx("nova", f.x, f.y, 0.5, col, { r: 26 }); }
+        G.fx.push({ x: G.px, y: G.py, r: 10, max: 320, col, t: 0 });
+        vfx("tidal", G.px, G.py, 0.7, col, { r: 360 });
+        feel("happy", 1.5);
+      };
+      feel("happy", 2);
+      const ok = window.CINEMA && CINEMA.play({
+        name, sub: heroName(S.seed) + " · Ultimate", col, target: cv,
+        // the hero's own face, front on (the HUD portrait: the map's sprites are seen from above, all hat at this size)
+        // its square edges faded out (a soft oval) so it sits in the ribbon
+        who: (g, x, y, px) => {
+          const s = px * 0.95, c = ULT.pic || (ULT.pic = document.createElement("canvas")), n = el.port.width;
+          c.width = c.height = n; const k = c.getContext("2d");
+          k.globalCompositeOperation = "source-over"; k.clearRect(0, 0, n, n); k.drawImage(el.port, 0, 0);
+          const m = k.createRadialGradient(n / 2, n * 0.45, n * 0.22, n / 2, n * 0.5, n * 0.52);
+          m.addColorStop(0, "#000"); m.addColorStop(1, "rgba(0,0,0,0)");
+          k.globalCompositeOperation = "destination-in"; k.fillStyle = m; k.fillRect(0, 0, n, n);
+          g.drawImage(c, x - s / 2, y - s * 0.62, s, s);
+        },
+        onStrike: strike,
+      });
+      if (!ok) strike();
+      log(`🎬 ${name}!`);
+      hint("ult");
+    }
+    return { gain, step, fire, best, NAMES, colOf, pic: null };
+  })();
+
 
 
   /* @part bag: from here on, pasted in at idle.js's "@include web/loot.js#bag" line (after the screen helpers it uses) */
@@ -17958,6 +18382,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
 
   window.SEEDBORN_IDLE = { state: S, nextStage, belt: BELT, heroMotion: () => heroM, rollLoot, power, drop, save, settleAway, weaponFrom, heroName, party: PARTY, pj: PJ, duel: DUEL, trade: TRADE, stats: STATS, duelRun, duelOf, styleOf,
     // 🎒 (0.12.0): `inv` is the trading hook set for IDLE-LINK; the rest are for tests and the console.
+    ult: ULT, vfxOf: () => (G && G.vfx) || [], shotKind: b => shotBase(b),
     inv: INV.api, bag: INV, itemOf, cleanRec, jewelOf, weaponOf, rollParts, onKills, gearBonus, wpnRec,
     sets: { SETS, SET_P, setFor, setBonus, setOwned, maybeSet, beams: () => FX.loot },
     drops: { LUCK, LUCK_START, ITEM_P, chooseDrop, tierAt, luckHz, made: () => dropsMade },
@@ -18775,6 +19200,13 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       const z = zone({ k: "ult", x: B.x, y: B.y, safe: [one, two].map(i => ({ x: spots[i][0], y: spots[i][1], r: 75 })), dur: 3.2, dmg: 45 });
       F.zoom = { t: 0, dur: z.dur + 0.6 };
       num(B.x, B.y - F.def.r * 2.6, `${(F.def.ult || "Ultimate").toUpperCase()}!`, NUM.AMBER);
+      // 🎬 0.29.0 (owner 7 Dec, "Yes, all three"): the boss's ultimate gets the cinema's cut-in too: the fight stops, its
+      // ribbon slashes across in the boss's colour with the boss close up and the move's name, then the fight goes on
+      if (window.CINEMA) {
+        const pic = { x: 0, y: 0, r: F.def.r, type: BOSS_TYPE, art: F.def.art, hit: 0 };
+        CINEMA.play({ name: F.def.ult || "Ultimate", sub: F.def.name, col: F.def.aura, target: cv, strike: false,
+          who: (gg, x, y, px) => { if (A()) { pic.x = x; pic.y = y - px * 0.2; pic.r = px / 2.2; A().foe(gg, pic, F.t, 0); } } });
+      }
       taunt("a3", 3); sfx("roar"); haptic("slam"); JUICE.shake(6, 400);
       cast(z.dur + 0.3);
     },
@@ -19365,6 +19797,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     if (F && F.slow > 0) { F.slow -= dt; dt *= 0.35; }   // IDLE-BD: the final blow in slow motion
     JUICE.tick(dt);
     let live = dt;
+    if (window.CINEMA && CINEMA.holds()) { if (A()) A().dt = 0; return; }   // 🎬 the cut-in stops the fight (its last frame stays)
     if (JUICE.stop > 0) { JUICE.stop = Math.max(0, JUICE.stop - dt * 1000); live = 0; }   // frozen, but still drawn
     else step(dt);
     if (live) tickNums(dt);
