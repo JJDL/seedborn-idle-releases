@@ -11355,7 +11355,16 @@ body { overscroll-behavior: none; user-select: none; -webkit-user-select: none; 
 .ix-ts { font-size: 12px; font-weight: 700; color: #7be08a; margin-bottom: 2px; }
 
 /* 0.13.1 bulk bag actions (Appraise all, Sell weaker) and a full bag */
-.ix-bulk { display: flex; gap: 6px; margin: 8px 0 2px; }
+.ix-bulk { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
+.ix-chest { margin: 8px 0 4px; padding: 8px 10px; border-radius: 12px; background: #2a1f0c; border: 1px solid #e8b13a88; }
+.ix-chest .ix-ch { font-weight: 800; color: #ffd166; margin-bottom: 4px; }
+.ix-chest .ix-cl { display: grid; gap: 3px; margin: 4px 0; font-size: 13px; text-align: left; }
+.ix-chest .ix-ci { animation: ixPop .35s ease-out; }
+.ix-chest .ix-ci.rare { color: #7fb8ff; } .ix-chest .ix-ci.ultra { color: #ffe066; } .ix-chest .ix-ci.legend { color: #ff9a3a; font-weight: 800; }
+.ix-chest .ix-ci.mythic { color: #ff6b8a; font-weight: 800; } .ix-chest .ix-ci.unique { color: #ffd6a0; font-weight: 800; } .ix-chest .ix-ci.set { color: #6fe07a; font-weight: 800; }
+.ix-chest button { width: 100%; margin-top: 4px; padding: 8px; border-radius: 10px; border: 0; font-weight: 800; background: #e8b13a; color: #1a1208; }
+@keyframes ixPop { from { transform: scale(1.25); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.ix-bulk button { min-width: 40%; }
 .ix-bulk button { flex: 1; font-weight: 700; font-size: 13px; padding: 8px 10px; border-radius: 10px; border: 1px solid #fff4; background: #0008; color: #fff; text-transform: none; }
 .ix-bulk button.go { background: #e8b13a; color: #120f1e; border-color: #e8b13a; }
 .ix-bulk button.warn { background: #a8323e; border-color: #ff6a6a; }
@@ -12346,7 +12355,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   const STASH_BASE = 50, STASH_STEP = 25, STASH_MAX = 200, STASH_LVS = (STASH_MAX - STASH_BASE) / STASH_STEP;
   const stashPrice = lv => 300 * 2 ** lv;
   { const vs = UPGRADES.find(u => u.id === "slots"); if (vs) vs.max = Math.max(vs.max, (BAG_MAX - VAULT.BASE_CAP) / 4); }
-  const LUCK_START = 8;   // 0.16.0: a hero (new, or from an older save) starts 8 kill items into the Legendary count
+  const LUCK_START = 130;   // a new hero starts this far into the Legendary count: a first one in ~10-15 min (0.28.0: 180 to be certain)
+  const CHEST_MAX = 8;     // 🗝 the come-back chest (0.28.0): one roll an hour away, up to 8
   // Read by load()'s cleaners, so defined before it. A drop number's ceiling (audit 5 Dec, F-11: it was 1e7, and the
   // drop table skips numbers, ~3.4 per item); and the most accepted re-rolls an item keeps (see cleanM).
   const N_MAX = 2147483647, M_MAX = 64;
@@ -12393,6 +12403,10 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       // 🛡 Keep (owner 4 Dec: "Filter not to sell the rarest kind", picked a switch starting at Legendary+): the lowest
       // rarity that Sell weaker, the Warden clean-up and a full bag never sell. "" = off.
       keep: ["", "ultra", "legend", "mythic", "unique"].includes(d.keep) ? d.keep : "legend",
+      // 🧹 The loot filter (owner 7 Dec, "all recommended", against a full bag and stash): the lowest rarity a drop must
+      // have to be kept; below it, and a set piece he already owns a stronger copy of, it turns into gold where it fell.
+      // "" = off (the default). 🛡 Keep and an upgrade that goes on by itself always win.
+      lf: ["", "ultra", "legend", "mythic"].includes(d.lf) ? d.lf : "",
       // Items on offer in a trade (link play's inv.hold): item id -> a short label. Local only, never in a record.
       holds: Object.fromEntries(Object.entries(d.holds && typeof d.holds === "object" ? d.holds : {})
         .filter(([k, v]) => typeof k === "string" && k.length <= 80 && typeof v === "string").slice(0, 64).map(([k, v]) => [k, v.slice(0, 60)])),
@@ -13021,16 +13035,37 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
      Unique 25; deeper floors use their own). The numbers it passes over are simply never used. f is therefore the
      ladder an item was rolled on: the floor it dropped on, or deeper for a lucky one. All numbers here are tuning,
      fitted by tools/drop-sim.cjs to the targets above. */
+  /* 0.28.0 (owner 7 Dec: "legendary+ items are too easy to come by. make getting items exciting and rewarding to come
+     back", then "Yes, A B and C"): (A) Legendary+ is rare again: the base chances halved and the pity stretched for
+     Legendary (25 -> 180 kill or miniboss items) and about three times for the rest; (B) the best loot comes from the big moments
+     (SRC below): a plain kill tops out at Legendary, a floor's miniboss rolls everything at three times the odds, and
+     the dungeon boss that opens the door always pays a Legendary or better; (C) the come-back chest (idle.js, Away).
+     Targets, refitted with tools/drop-sim.cjs at about a floor a minute (an estimate): a first Legendary in ~10 min,
+     then about one every 45 from kills and minibosses (plus each door boss's); a set piece every ~1.5-2 h, a Mythic
+     every ~3 h, a Unique every ~10 h or more. Still only (finder, n, f): LOOT_V unchanged. */
   const LUCK = {
     // base chance per item by floor band (<8, 8-14, 15-24, 25+), before the pity rises
-    base: { l: [0.004, 0.008, 0.012, 0.016], m: [0.0003, 0.0003, 0.001, 0.0015], u: [0.0001, 0.0001, 0.0001, 0.0003] },
-    by: { l: 25, m: 205, u: 600, s: 200 },   // certain by this many kill items without one
+    base: { l: [0.002, 0.003, 0.0035, 0.004], m: [0.00015, 0.00015, 0.0005, 0.00075], u: [0.00005, 0.00005, 0.00005, 0.00015] },
+    by: { l: 180, m: 600, u: 1600, s: 350 },   // certain by this many kill and miniboss items without one
     curve: { l: 16, m: 10, u: 10, s: 10 },   // how late the chance climbs: base + (1 - base) * (misses / (by - 1)) ^ curve
     smart: 0.85,                             // the share of drops for a slot where they are an upgrade
     floor: { legend: 8, mythic: 15, unique: 25 },   // the shallowest ladder that holds each rarity
     search: 3000,                            // drop numbers looked at, at most (a forced Unique set piece needs ~200)
   };
   const luckBand = f => f < 8 ? 0 : f < 15 ? 1 : f < 25 ? 2 : 3;
+  /* Where a drop comes from, and what that may give (B). mult: the base chances times this; top: the best it can roll
+     (a plain kill or a run's end never a Mythic or Unique); pity: it pays out the bad-luck protection (the counts climb
+     on kill and miniboss items, and are paid where the source can give that rarity); low 1: Rare or better; min: at
+     least this; odds: a fixed chance that replaces the base for that rarity. */
+  const SRC = {
+    kill: { mult: 1, top: "legend", pity: true },
+    end: { mult: 1, top: "legend" },
+    mini: { mult: 2, pity: true },
+    warden: { mult: 3, low: 1 },
+    chest: { mult: 4, low: 1 },
+    door: { mult: 1, min: "legend", odds: { m: 0.08, u: 0.015 } },
+    boss: { mult: 1, min: "legend", odds: { m: 0.08, u: 0.015 } },
+  };
   const luckHz = (b, miss, by, c) => Math.min(1, b + (1 - b) * Math.pow(Math.min(1, miss / (by - 1)), c));
   // The rarity a record (kind k, drop n, floor f) rolls: the first draw of its parts stream, as rollParts, jewelParts
   // and armorParts all make it. Cheap, so the table can look at many drop numbers.
@@ -13040,14 +13075,16 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
      Returns the record, and whether smart loot made it an upgrade. A "boss" drop only chooses among the same drop
      numbers, so its record rebuilds as any other (LOOT_V unchanged). */
   function chooseDrop(wave, how) {
-    const f = Math.max(1, wave | 0), n0 = S.drops, L = S.luck, b = luckBand(f), kill = how === "kill";
+    const f = Math.max(1, wave | 0), n0 = S.drops, L = S.luck, b = luckBand(f), src = SRC[how] || SRC.end, kill = !!src.pity;
     const R = mulberry32((S.seed ^ Math.imul(n0 + 1, 0x7A11E5)) >>> 0);
-    const hz = k => kill ? luckHz(LUCK.base[k][b], L[k], LUCK.by[k], LUCK.curve[k]) : LUCK.base[k][b];
+    const capped = k => src.top === "legend" && k !== "l";   // a plain kill: never a Mythic or Unique
+    const hz = k => capped(k) ? 0 : src.odds && src.odds[k] !== undefined ? src.odds[k]
+      : kill ? luckHz(Math.min(1, LUCK.base[k][b] * src.mult), L[k], LUCK.by[k], LUCK.curve[k]) : Math.min(1, LUCK.base[k][b] * src.mult);
     let want = R() < hz("u") ? "unique" : R() < hz("m") ? "mythic" : R() < hz("l") ? "legend" : null;
-    if (how === "boss" && !want) want = "legend";
+    if (src.min && !want) want = src.min;
     const wantSet = !!want && kill && R() < luckHz(0, L.s, LUCK.by.s, LUCK.curve.s);
     const smart = R() < LUCK.smart;
-    const ff = want ? Math.max(f, LUCK.floor[want]) : f, low = how === "warden" ? 1 : 0;
+    const ff = want ? Math.max(f, LUCK.floor[want]) : f, low = src.low || 0;
     const fits = (t, set) => (want ? t === want : RARITY.indexOf(t) < 3 && RARITY.indexOf(t) >= low) && (!wantSet || set);
     for (const strict of [true, false]) {   // a forced set piece that cannot be found (never seen) falls back to any of the rarity
       let first = null, tried = 0;
@@ -13073,7 +13110,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   // After a drop: a kill item moves every counter on or back to 0; any other drop only resets what it hit.
   function luckAfter(it, how) {
     const r = RARITY.indexOf(it.tier.id), L = S.luck, hit = { l: r >= 3, m: r >= 4, u: r >= 5, s: !!it.set };
-    for (const k of ["l", "m", "u", "s"]) L[k] = hit[k] ? 0 : how === "kill" ? L[k] + 1 : L[k];
+    const counts = how === "kill" || how === "mini";   // 0.28.0: a floor's miniboss counts as well
+    for (const k of ["l", "m", "u", "s"]) L[k] = hit[k] ? 0 : counts ? L[k] + 1 : L[k];
   }
   let dropsMade = 0;   // items dropped since the page opened (S.drops is a source counter and skips numbers); for tests
   function drop(wave, quiet, at, how = "end") {
@@ -13093,6 +13131,18 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         save();   // audit 5 Dec (F-02): the pity counts moved; a run killed mid-way keeps them
       }
       return { it, w: it.w, pw: it.score, better: false, sold: it, gold: g };
+    }
+    // 🧹 The loot filter (owner 7 Dec): a drop below his pick, or a set piece he already owns a stronger copy of, is gold
+    // where it fell, unless it goes on by itself. Its pity counts moved above all the same.
+    if (!INV.autoSlot(rec, it) && INV.filtered(it)) {
+      const g = Math.max(1, Math.round(it.worth * (1 + ((G && G.goldFind) || 0))));
+      VAULT.earn(g); INV.lfSold = (INV.lfSold || 0) + 1;
+      if (!quiet) {
+        if (G) { G.pileGold = (G.pileGold || 0) + g; const p = at || { x: G.px, y: G.py }; FX.gold.push({ x: p.x, y: p.y, n: g, t0: G.t }); }
+        SOUND.fx("coin"); hint("filter");
+        save();
+      }
+      return { it, w: it.w, pw: it.score, better: false, sold: it, gold: g, filtered: true };
     }
     if (it.tier.id !== "common") rec.u = it.unid = 1;
     let better = false, pc = 0, sold = null;
@@ -13560,7 +13610,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     // runs saved before 0.12.0 did not record kills). Capped at 40, so a long night is quick to settle; each kind is
     // rolled as it would have dropped, so the night moves the bad-luck protection as playing would.
     const withK = S.hist.filter(h => h.k >= 0), avgK = withK.length ? withK.reduce((a, h) => a + h.k, 0) / withK.length : 0;
-    const parts = [["end", runs], ["warden", runs * Math.floor(avgC / 5)], ["kill", runs * (avgK * ITEM_P + avgC)]];   // floors 5 and 10 a Rare+, every miniboss an item
+    // floors 5 and 10 a Rare+, every other floor's miniboss an item at the miniboss's odds (0.28.0), the kills their own
+    const parts = [["end", runs], ["warden", runs * Math.floor(avgC / 5)], ["mini", runs * Math.max(0, avgC - Math.floor(avgC / 5))], ["kill", runs * avgK * ITEM_P]];
     const all = parts.reduce((a, [, x]) => a + x, 0), scale = all > 40 ? 40 / all : 1;
     const kinds = parts.flatMap(([how, x]) => Array(Math.round(x * scale)).fill(how));
     const rolls = kinds.length;
@@ -13570,10 +13621,13 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       if (r.better) { upgrades++; if (r.w) best = r; }
       else { if (!r.sold || r.sold.id !== r.it.id) kept++; if (r.sold) sold++; }
     }
+    // 🗝 the come-back chest (owner 7 Dec, "rewarding to come back"): one roll for every full hour away, up to 8
+    const chest = [];
+    for (let i = 0; i < Math.min(CHEST_MAX, Math.floor(away / 3600)); i++) chest.push(drop(avgW, true, null, "chest"));
     const emb = EMB.give(runs * Math.floor(avgC / 2) * 0.5);   // nights away earn Embers at half the rate of play
     autoUpgrade(); FORGE.auto();
     save();
-    showAway(away, runs, gold, rolls, best, upgrades, kept, sold);
+    showAway(away, runs, gold, rolls, best, upgrades, kept, sold, chest);
     if (emb) { const d = $("div", "", el.away); d.textContent = `🔶 +${fmt(emb)} Embers`; el.away.insertBefore(d, el.away.lastChild); }
     if (away >= cap && cap !== AWAY_CAP_S) { const ad = el.away.querySelector(".ix-ad"); if (ad) ad.textContent = ad.textContent.replace("(8h cap)", `(${cap / 3600}h cap)`); }
     SOUND.fx("chest"); setTimeout(() => SOUND.say("welcome"), 400);
@@ -13719,6 +13773,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     friends: "🌐 Friends: duel a friend anywhere · they answer when they open the app",
     trade: "🔁 Give an item to a friend in your party: open 🎒, tap the item, then Trade",
     common: "🪙 Commons you have no use for turn into gold",
+    filter: "🧹 The loot filter turned a drop into gold: 🎒 Bag › 🧹 to change it",
     gold: "🪙 Monsters drop gold now and then · it buys upgrades and mystery items in 🎒",
     loot: "🎒 An item went into your bag · tap 🎒 to see it",
     unid: "❔ Unidentified! Tap 🎒, then Appraise (free)",
@@ -14359,6 +14414,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   const BAG_SORTS = [{ id: "new", label: "Newest" }, { id: "power", label: "Power" }, { id: "rarity", label: "Rarity" }];
   const KEEP_STEPS = [{ id: "legend", label: "Legendary+" }, { id: "mythic", label: "Mythic+" }, { id: "unique", label: "Unique" },
                       { id: "", label: "off" }, { id: "ultra", label: "Ultra+" }];
+  // 🧹 The loot filter's steps: the rarity a drop needs to be kept (owner 7 Dec). Below it, gold where it fell.
+  const LF_STEPS = [{ id: "", label: "Off" }, { id: "ultra", label: "Ultra+" }, { id: "legend", label: "Legendary+" }, { id: "mythic", label: "Mythic+" }];
 
   /* Prices, Diablo 3's pattern with this app's numbers (tunable; the owner accepted "tuning numbers can change"):
      - Gamble (Kadala): a random item of the slot you pick, unidentified, rolled on the ladder of your deepest floor.
@@ -14799,6 +14856,102 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     upgrades() { return S.bag.filter(r => !r.u && this.gain(itemOf(r)) !== null).length; },
     rerolled(it) { return !!(it.rec.m.length || it.rec.mc); },   // paid the Mystic: sold only by hand
     kept(it) { return !!S.keep && RARITY.indexOf(it.tier.id) >= RARITY.indexOf(S.keep); },
+    /* 🧹 The loot filter (owner 7 Dec, against a full bag and stash). A drop is turned to gold if it is below his pick, or
+       if it is a set piece of which he already owns as many copies as its slots, each at least as strong. 🛡 Keep wins
+       over the rarity rule (never a duplicate's), and so does an item he paid the Mystic for. */
+    filtered(it) {
+      if (!S.lf) return false;
+      if (it.set) return this.dupeOf(it, ownedRecs());
+      return RARITY.indexOf(it.tier.id) < RARITY.indexOf(S.lf) && !this.kept(it);
+    },
+    // a set piece (same set, same kind) or a Unique (same name) of which `recs` already hold enough stronger copies
+    dupeOf(it, recs) {
+      if (!it.set && it.tier.id !== "unique") return false;
+      const same = recs.filter(r => r !== it.rec && r.k === it.k).map(r => itemOf(r))
+        .filter(x => x.score >= it.score && (it.set ? x.set && x.set.id === it.set.id : x.tier.id === "unique" && x.name === it.name));
+      return same.length >= slotsOf(it.k).length;
+    },
+    cycleLf() {
+      const i = LF_STEPS.findIndex(x => x.id === S.lf);
+      S.lf = LF_STEPS[(i + 1) % LF_STEPS.length].id; this.sellArm = null; save();
+      const st = LF_STEPS.find(x => x.id === S.lf);
+      caption(S.lf ? `🧹 Loot filter ${st.label} · drops below it, and set pieces you have a stronger copy of, turn into gold` : "🧹 Loot filter off · every drop goes to the bag");
+      SOUND.fx("click"); this.paint();
+    },
+    /* Bulk selling in either tab (owner 7 Dec). Each list leaves out an item on offer, and (except duplicates, which are
+       the weaker copies of something he keeps) 🛡 Keep and re-rolled items. */
+    // Sell weaker in the stash: the strongest of each kind across bag, stash and worn stays; set pieces are sold by hand.
+    weakerStash() {
+      const own = S.bag.concat(S.stash).filter(r => !r.u).map(r => itemOf(r)), out = [];
+      for (const k of Object.keys(KIND)) {
+        const best = own.filter(it => it.k === k).concat(this.wornAll(k)).sort((a, b) => b.score - a.score).slice(0, slotsOf(k).length);
+        for (const r of S.stash) if (r.k === k && !r.u && !this.onHold(recId(r))) {
+          const it = itemOf(r);
+          if (!best.some(b => b.rec === r) && !this.kept(it) && !this.rerolled(it) && !it.set) out.push(it);
+        }
+      }
+      return out;
+    },
+    // Sell duplicates: the extra, weaker copies of a set piece or a Unique (the best copies of each, worn counted, stay)
+    dupes(list) {
+      const out = [];
+      for (const r of list) {
+        if (r.u || this.onHold(recId(r))) continue;
+        const it = itemOf(r);
+        if (this.rerolled(it)) continue;
+        // a copy is extra if enough others at least as strong (ties: the earlier ones) are owned
+        const others = ownedRecs().filter(o => o !== r && !out.some(x => x.rec === o));
+        if (this.dupeOf(it, others)) out.push(it);
+      }
+      return out;
+    },
+    // Sell what this filter shows: every item the chosen chip shows in this tab (never with "everything")
+    shownToSell(list) {
+      if (this.filter === "all") return [];
+      return this.view(list).filter(it => !this.onHold(recId(it.rec)) && !this.kept(it) && !this.rerolled(it));
+    },
+    // one tap arms (the button shows the count and the gold), a second sells, from wherever each item is
+    bulkSell(key, its, what) {
+      if (!its.length) return;
+      if (this.sellArm !== key) {
+        this.sellArm = key; this.paint();
+        clearTimeout(this.sellT); this.sellT = setTimeout(() => { if (this.sellArm === key) { this.sellArm = null; this.paint(); } }, 3000);
+        return;
+      }
+      let gold = 0;
+      for (const it of its) { const from = S.bag.includes(it.rec) ? S.bag : S.stash; const i = from.indexOf(it.rec); if (i < 0) continue; from.splice(i, 1); gold += it.worth; }
+      VAULT.earn(gold);
+      this.sellArm = null; if (this.sel && !this.find(this.sel)) this.sel = null;
+      SOUND.fx("coin");
+      log(`🪙 Sold ${its.length} ${what} +${fmt(gold)}`);
+      save(); this.changed();
+    },
+    bulkRow(parent, list, where) {
+      const rows = [];
+      if (where === "stash") rows.push(["*s", this.weakerStash(), "weaker", "💰 Sell weaker", "Keep the best of each kind and sell the rest of the stash"]);
+      rows.push(["*d" + where, this.dupes(list), "duplicates", "♊ Sell duplicates", "Keep your best copies of each set piece and Unique and sell the extra ones"]);
+      const F = BAG_FILTERS.find(f => f.id === this.filter);
+      rows.push(["*f" + where, this.shownToSell(list), F ? F.name : "shown", `🧹 Sell ${F && F.sym ? F.sym + " " : ""}shown`, "Sell every item this filter shows, except 🛡 Keep and re-rolled items"]);
+      const live = rows.filter(r => r[1].length);
+      if (!live.length) return;
+      const bulk = parent.querySelector(".ix-bulk") || $("div", "ix-bulk", parent);
+      for (const [key, its, what, label, aria] of live) {
+        const g = its.reduce((a, it) => a + it.worth, 0), armed = this.sellArm === key;
+        const b = $("button", armed ? "warn " : "", bulk);
+        b.className = (armed ? "warn " : "") + "ix-bs";
+        b.dataset.k = key;
+        b.textContent = armed ? `Sell ${its.length}? +${fmt(g)} 🪙` : `${label} · ${its.length}`;
+        b.setAttribute("aria-label", aria);
+        b.onclick = e => { e.stopPropagation(); this.bulkSell(key, its, what); };
+      }
+    },
+    lfRow(parent) {
+      const lp = $("div", "ix-keep ix-lf", parent), lst = LF_STEPS.find(x => x.id === S.lf) || LF_STEPS[0];
+      $("span", "", lp).textContent = "🧹 Loot filter · keep";
+      const lb = $("button", S.lf ? "on" : "", lp); lb.textContent = lst.label;
+      lb.setAttribute("aria-label", "The rarity a drop needs to be kept; below it turns into gold");
+      lb.onclick = e => { e.stopPropagation(); this.cycleLf(); };
+    },
     cycleKeep() {
       const i = KEEP_STEPS.findIndex(x => x.id === S.keep);
       S.keep = KEEP_STEPS[(i + 1) % KEEP_STEPS.length].id; this.sellArm = null; save();
@@ -14996,6 +15149,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         const kb = $("button", S.keep ? "on" : "", kp); kb.textContent = S.keep ? kst.label : "Off";
         kb.setAttribute("aria-label", "Rarities that are never sold by themselves");
         kb.onclick = e => { e.stopPropagation(); this.cycleKeep(); };
+        this.lfRow(invEl);
         const nu = this.unidCount(), nw = this.weaker(), nm = this.movable().length;
         if (nu || nw.length || nm) {
           const bulk = $("div", "ix-bulk", invEl);
@@ -15017,6 +15171,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
             mv.onclick = e => { e.stopPropagation(); this.moveAll(); };
           }
         }
+        this.bulkRow(invEl, S.bag, "bag");
         if (fs && fs.where === "bag") this.detail(invEl);
   
       } else if (this.tab === "stash") {
@@ -15025,6 +15180,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         if (sshown.length) { const sg = $("div", "ix-grid ix-sgrid", invEl); for (const it of sshown) this.tile(sg, it, recId(it.rec), null); }
         else $("div", "ix-an", invEl).textContent = S.stash.length ? "Nothing in the stash under this filter."
           : "Empty. ⇩ Move all (in 🎒 Bag) puts everything but ▲ upgrades and ❔ items here, safe from selling.";
+        this.bulkRow(invEl, S.stash, "stash");
         if (fs && fs.where === "stash") this.detail(invEl);
         if (S.stashLv < STASH_LVS) {
           const row = $("div", "ix-up", invEl), t = $("div", "", row);
@@ -15472,7 +15628,29 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     if (better) log(`${KIND[it.k].sym} Equipped ${it.name}${it.k !== "w" && G && !G.dead ? " · from the next run" : ""}`);
   }
 
-  function showAway(secs, runs, gold, rolls, best, upgrades, kept = 0, sold = 0) {
+  /* 🗝 The come-back chest (C; owner 7 Dec): one roll an hour away, up to 8, each at the chest's odds (Rare or better, four
+     times the base chances). The items are already in the bag (or gold, through the loot filter); the chest is their
+     reveal: one at a time, the rarest last, each with its own sound, and the panel stays up until he has seen them. */
+  function showChest(items) {
+    if (!items.length) return;
+    const order = items.slice().sort((a, b) => RARITY.indexOf(a.it.tier.id) - RARITY.indexOf(b.it.tier.id));
+    const box = $("div", "ix-chest", el.away);
+    $("div", "ix-ch", box).textContent = `🗝 Treasure chest · ${items.length} item${items.length > 1 ? "s" : ""}`;
+    const list = $("div", "ix-cl", box), go = $("button", "go", box);
+    go.textContent = "Open the chest"; go.setAttribute("aria-label", "Open the treasure chest");
+    clearTimeout(INV.awayT);
+    go.onclick = e => {
+      e.stopPropagation(); go.disabled = true; go.textContent = "…"; SOUND.fx("chest");
+      order.forEach((r, i) => setTimeout(() => {
+        const it = r.it, d = $("div", "ix-ci " + tone(it), list), big = RARITY.indexOf(it.tier.id) >= 3;
+        d.textContent = `${INV.sym(it.k)} ${it.tier.label} ${INV.kindName(it.k, it)}${it.set ? " · 📖 set piece" : ""}${r.gold ? ` → +${fmt(r.gold)} 🪙` : ""}`;
+        SOUND.fx("drop", it.tier.id);
+        if (big) { vibe([60, 40, 120]); feel("ecstatic", 3, "Ooh, shiny!"); }
+        if (i === order.length - 1) { go.textContent = "✓ To the bag"; go.disabled = false; go.onclick = ev => { ev.stopPropagation(); el.away.hidden = true; }; }
+      }, 300 + i * 650));
+    };
+  }
+  function showAway(secs, runs, gold, rolls, best, upgrades, kept = 0, sold = 0, chest = []) {
     const h = Math.floor(secs / 3600), m = Math.floor(secs % 3600 / 60);
     el.away.innerHTML = "";
     $("div", "ix-ah", el.away).textContent = "While you were away";
@@ -15482,7 +15660,9 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     if (kept || sold) $("div", "", el.away).textContent = `🎒 +${kept} in your bag${sold ? ` · ${sold} sold (bag full)` : ""}${INV.unidCount() ? ` · ${INV.unidCount()} ❔ to appraise` : ""}`;
     $("div", "ix-an", el.away).textContent = "Estimated from your recent runs";
     el.away.hidden = false;
-    setTimeout(() => { el.away.hidden = true; }, 9000);
+    clearTimeout(INV.awayT);
+    if (chest.length) showChest(chest);   // stays up until the chest is seen
+    else INV.awayT = setTimeout(() => { el.away.hidden = true; }, 9000);
   }
 
 
@@ -17456,7 +17636,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       DAY.note("warden", 1); DAY.note("floor", 1);
       if (G.cleared % 2 === 0) G.embRun = (G.embRun | 0) + EMB.give(1);
       const big = f % 5 === 0;
-      drop(f, false, null, big ? "warden" : "kill");
+      drop(f, false, null, big ? "warden" : "mini");   // 0.28.0: a miniboss is a big moment, at three times the odds
       GEMS.find(1, GEMS.dropTier()); EMP.floor();
       if (big) { BELT.warden(); SOUND.say("wardown"); feel("proud", 2.4, "Miniboss down!"); }
       else SOUND.fx("bones");
@@ -19224,6 +19404,9 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         if (F.heroes.length > 1) F.pchest = IDLE.daily.partyChest();
       } catch (_) {}
       F.door = false; try { F.door = !!(IDLE.dungeon && IDLE.dungeon.won(F.def.id)); } catch (_) {}   // 🚪 the next dungeon
+      // 0.28.0 (owner 7 Dec, "big loot from big moments"): the boss that opens the door always pays a Legendary or better
+      F.doorItem = null;
+      if (F.door) try { const r = IDLE.drop(Math.max(8, best()), false, null, "door"); F.doorItem = r && r.it; } catch (_) {}
       JUICE.stop = 0; JUICE.lastStop = -1e9; JUICE.hitStop(60); JUICE.shake(8, 260);
       sfx("bossWin"); haptic("drop");
       F.slow = 1.2; F.zoom = null; taunt("death", 3);   // IDLE-BD: the final blow, slowed, and its last words
@@ -19240,7 +19423,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     card.innerHTML = win
       ? `<h2>👑 Victory!</h2>${F.def.name} · ${TIERS[F.tier]} falls in ${time} · ${pd}<br><b>+🪙 ${fmt(F.paid)} gold${F.emb ? ` · 🔶 +${F.emb}` : ""}</b>
          ${meter}${F.pchest ? `<div class="first pchest">👥 Today's Party Boss chest: 🔶 ${F.pchest.emb}${F.pchest.it ? " · an item → 🎒" : ""}</div>` : ""}${first ? `<div class="first">🎁 FIRST CLEAR! ${it ? `<span style="color:${col}">${it.tier.label}</span> item → 🎒` : ""}${first.unlocked ? ` · 👑 ${TIERS[F.tier + 1]} unlocked` : ""}</div>` : ""}
-         ${F.door ? `<div class="first door">🚪 The door opens · Dungeon ${S().dg}</div>` : ""}
+         ${F.door ? `<div class="first door">🚪 The door opens · Dungeon ${S().dg}${F.doorItem ? ` · <span style="color:${A() && A().rarityCol ? A().rarityCol(F.doorItem.tier.id) : "#ffb347"}">${F.doorItem.tier.label}</span> item → 🎒` : ""}</div>` : ""}
          <div>${F.door ? `<button class="go">⚔️ Fight again</button><button class="back">🚪 On to dungeon ${S().dg}</button>` : `${next ? `<button class="go nx">👑 ${TIERS[F.tier + 1]}</button>` : `<button class="go">⚔️ Fight again</button>`}<button class="back">🎒 Back to idle</button>`}</div>`
       : `<h2>💀 Defeated</h2><div class="bx-stats"><span>👹 ${Math.max(1, Math.ceil(100 * F.boss.hp / F.boss.max))}% HP left</span><span>⏱ ${time}</span><span>${pd}</span></div>
          ${meter}<div class="bx-tip">💡 ${F.def.tip}</div>
