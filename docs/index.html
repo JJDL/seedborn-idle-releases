@@ -11488,6 +11488,39 @@ body { overscroll-behavior: none; user-select: none; -webkit-user-select: none; 
 .ix-er button.go { background: #e8b13a; color: #120f1e; border-color: #e8b13a; }
 .ix-er button:disabled { background: #0006; color: #fff8; border-color: #fff2; }
 .ix.wall .ix-emb { display: none !important; }
+
+/* 0.24.0: 🚪 the dungeon boss's door: the button only shows there, and calls for a tap */
+.bx-open.in { animation: bxDoor 1.1s ease-in-out infinite alternate; }
+@keyframes bxDoor { from { box-shadow: 0 0 6px #e8b13a88; } to { box-shadow: 0 0 22px #ffd36a; border-color: #fff3c4; } }
+.bx-card .first.door { color: #9fe8ff; }
+
+/* ✨ 0.24.0: the level-up draft and the 3 active skill slots (IDLE-DG 2) */
+.ix-act { position: relative; overflow: hidden; }
+.ix-act.empty { opacity: .35; font-size: 16px !important; }
+.ix-act::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: conic-gradient(#000b calc(var(--cd, 0) * 360deg), #0000 0); }
+.ix-act.ready { border-color: #ffd36a; box-shadow: 0 0 10px #ffd36a88; }
+.ix-act[data-lv]:not([data-lv=""])::before { content: attr(data-lv); position: absolute; right: 6px; bottom: 2px; font-size: 10px; font-weight: 800; color: #ffd36a; z-index: 1; }
+.ix-cast { width: 30px !important; height: 30px !important; font-size: 14px !important; align-self: center; }
+.ix-cast.on { border-color: #7fc4ff; }
+.ix-draft { position: absolute; inset: 0; z-index: 12; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; background: #07051088; pointer-events: auto; padding: 0 10px; text-shadow: none; }
+.ix-draft[hidden] { display: none; }
+.ix-dt { font-size: 20px; font-weight: 800; color: #ffd36a; text-shadow: 0 2px 6px #000; }
+.ix-dc { display: flex; gap: 8px; width: min(96vw, 420px); }
+.ix-card { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px 10px;
+  background: #1d1730f2; color: #fff; border: 1px solid #ffffff33; border-radius: 12px; font: inherit; text-transform: none; letter-spacing: normal; cursor: pointer; }
+.ix-card.act { border-color: #e8b13a; background: #2a1d10f2; }
+.ix-card b { font-size: 30px; line-height: 1.1; }
+.ix-card strong { font-size: 13px; text-align: center; }
+.ix-card span { font-size: 11px; opacity: .8; text-align: center; line-height: 1.25; }
+.ix-card em { font-size: 10px; font-style: normal; color: #ffd36a; margin-top: auto; }
+.ix-dbar { width: min(80vw, 300px); height: 4px; border-radius: 2px; background: #ffffff22; overflow: hidden; }
+.ix-dbar i { display: block; height: 100%; width: 100%; background: #ffd36a; }
+.ix-dau { font-size: 12px; opacity: .75; }
+.ix.wall .ix-draft { display: none !important; }
+@media (max-width: 440px) { .ix-spells { gap: 6px; } .ix-spells .ix-act { width: 42px; height: 42px; font-size: 18px; } }
+@media (max-width: 380px) { .ix-spells { gap: 4px; } .ix-spells .ix-act { width: 38px; height: 38px; font-size: 16px; } }
 </style>
 <script>
 window.SEEDBORN_SPRITES = {"source":"KayKit Character Packs: Adventurers 1.0 and Skeletons 1.0, CC0, Kay Lousberg (kaylousberg.com)","sheets":{"knight":{"file":"knight.webp","size":172,"cols":16,"anchor":[86,104.2575471993126],"clips":{"run":{"row":0,"frames":16,"fps":10},"idle":{"row":8,"frames":4,"fps":10},"death":{"row":16,"frames":6,"fps":12}},"scale":1.8},"barbarian":{"file":"barbarian.webp","size":172,"cols":16,"anchor":[86,104.2575471993126],"clips":{"run":{"row":0,"frames":16,"fps":10},"idle":{"row":8,"frames":4,"fps":10},"death":{"row":16,"frames":6,"fps":12}},"scale":1.8},"mage":{"file":"mage.webp","size":172,"cols":16,"anchor":[86,104.2575471993126],"clips":{"run":{"row":0,"frames":16,"fps":10},"idle":{"row":8,"frames":4,"fps":10},"death":{"row":16,"frames":6,"fps":12}},"scale":1.8},"rogue":{"file":"rogue.webp","size":172,"cols":16,"anchor":[86,104.2575471993126],"clips":{"run":{"row":0,"frames":16,"fps":10},"idle":{"row":8,"frames":4,"fps":10},"death":{"row":16,"frames":6,"fps":12}},"scale":1.8},"hooded":{"file":"hooded.webp","size":172,"cols":16,"anchor":[86,104.2575471993126],"clips":{"run":{"row":0,"frames":16,"fps":10},"idle":{"row":8,"frames":4,"fps":10},"death":{"row":16,"frames":6,"fps":12}},"scale":1.8},"minion":{"file":"minion.webp","size":144,"cols":12,"anchor":[72,87.28538835291288],"clips":{"walk":{"row":0,"frames":12,"fps":10},"death":{"row":8,"frames":7,"fps":12}},"scale":1.8},"warrior":{"file":"warrior.webp","size":144,"cols":12,"anchor":[72,87.28538835291288],"clips":{"walk":{"row":0,"frames":12,"fps":10},"death":{"row":8,"frames":7,"fps":12}},"scale":1.8},"skmage":{"file":"skmage.webp","size":144,"cols":12,"anchor":[72,87.28538835291288],"clips":{"walk":{"row":0,"frames":12,"fps":10},"death":{"row":8,"frames":7,"fps":12}},"scale":1.8},"skrogue":{"file":"skrogue.webp","size":144,"cols":12,"anchor":[72,87.28538835291288],"clips":{"walk":{"row":0,"frames":12,"fps":10},"death":{"row":8,"frames":7,"fps":12}},"scale":1.8}},"icons":{"Repeater":"icon-repeater.webp","Scattergun":"icon-scattergun.webp","Railspike":"icon-railspike.webp","Arcthrower":"icon-arcthrower.webp","Flakcannon":"icon-flakcannon.webp","Lance":"icon-lance.webp","Orbiter":"icon-orbiter.webp","Sidearm":"icon-sidearm.webp"},"portraits":{"knight":{"file":"face-knight.webp","size":160,"eyes":[[54,72],[98,72]],"mouth":[76,93],"skin":["#d7a786","#d2a383","#c19476","#997258"]},"barbarian":{"file":"face-barbarian.webp","size":160,"eyes":[[54,72],[98,72]],"mouth":[76,93],"skin":["#e9ad88","#fdd0a5","#eaaf88","#b28162"]},"mage":{"file":"face-mage.webp","size":160,"eyes":[[54,72],[98,72]],"mouth":[76,93],"skin":["#ddab89","#daa987","#ca9c7b","#a0785c"]},"rogue":{"file":"face-rogue.webp","size":160,"eyes":[[54,72],[98,72]],"mouth":[76,93],"skin":["#d7a07d","#dba684","#ca9877","#a67a5d"]},"hooded":{"file":"face-hooded.webp","size":160,"eyes":[[54,72],[98,72]],"mouth":[76,93],"skin":["#df9c74","#d8956f","#c78864","#a16c4d"]}},"stages":{"unitsWide":16,"unitsDeep":36,"pxPerUnit":56,"elevation":52,"source":"KayKit Dungeon Remastered 1.0 and Halloween Bits 1.0, CC0, Kay Lousberg (kaylousberg.com)","stages":[{"id":"crypt","name":"The Crypt Halls","file":"stage-crypt.webp"},{"id":"graveyard","name":"Whispering Graveyard","file":"stage-graveyard.webp"},{"id":"meadhall","name":"The Mead Hall","file":"stage-meadhall.webp"},{"id":"hollow","name":"Pumpkin Hollow","file":"stage-hollow.webp"},{"id":"frost","name":"The Frost Vault","file":"stage-frost.webp"}]}};
@@ -12222,7 +12255,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       stage: (d.stage >>> 0) || 0,
       // the belt: free flasks that refill, and mana from kills (0.9.0)
       flasks: d.flasks === undefined ? 3 : Math.max(0, Math.min(3, d.flasks | 0)), flaskT: +d.flaskT || 0,
-      mana: Math.max(0, Math.min(100, +d.mana || 0)),   // how many stages have been cleared, ever; the stage shown is this mod the stage count
+      mana: Math.max(0, Math.min(100, +d.mana || 0)),
+      cast: d.cast === "hand" ? "hand" : "auto",   // ✨ the skill slots: 🤖 cast by themselves, or ✋ by a tap (0.24.0)   // how many stages have been cleared, ever; the stage shown is this mod the stage count
       duel: { w: (d.duel && d.duel.w) | 0, l: (d.duel && d.duel.l) | 0, d: (d.duel && d.duel.d) | 0 },   // duels won, lost, drawn
       /* 🎒 (0.12.0). Saves from before it have eq, src and drops and nothing below: they load with an empty bag and
          empty ring and amulet slots, and keep the weapon (eq/src are untouched) and the gold (Seedborn's vault). */
@@ -12256,13 +12290,20 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       run: cleanRun(d.run),
       // 🔶 Embers and 📅 the day (0.23.0; see the Embers section). Older saves start with none.
       emb: cleanEmb(d.emb), day: cleanDay(d.day),
+      // 🚪 The dungeon the hero is in (0.24.0; owner 6 Dec: "Endless dungeon that has boss door every 10 floors"): dungeon
+      // n is floors 10n-9 .. 10n, and its boss's door is floor 10n. A save from before starts in the dungeon that holds
+      // its 🏆 record, the doors below it counted as opened (the owner's pick).
+      dg: cleanDg(d.dg, d.best),
     };
   }
+  function cleanDg(v, best) { const n = v | 0; return n >= 1 && n <= 9999 ? n : Math.max(1, Math.min(9999, Math.ceil((best | 0) / 10))); }
   // Inline limits: load() runs before EMB_UPS and DAY_GOALS exist. Keep them in step with those tables.
   function cleanEmb(e) {
     e = e && typeof e === "object" ? e : {};
-    const max = { might: 25, vigor: 25, greed: 20, night: 4, start: 6 }, lv = {};
-    for (const k of Object.keys(max)) { const v = Math.max(0, Math.min(max[k], (e.lv && e.lv[k]) | 0)); if (v) lv[k] = v; }
+    const max = { might: 25, vigor: 25, greed: 20, night: 4, feet: 6 }, lv = {};
+    const was = e.lv && typeof e.lv === "object" ? { ...e.lv } : {};
+    if (was.start && !was.feet) was.feet = was.start;   // 0.24.0: Head Start (the dungeon makes it pointless) became Swift Feet, levels kept
+    for (const k of Object.keys(max)) { const v = Math.max(0, Math.min(max[k], was[k] | 0)); if (v) lv[k] = v; }
     return { n: Math.max(0, Math.min(1e7, Math.floor(+e.n || 0))), tot: Math.max(0, Math.min(1e9, Math.floor(+e.tot || 0))), lv };
   }
   function cleanDay(x) {
@@ -12284,7 +12325,15 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     const w = r.w | 0, lv = r.lv | 0, n = r.n | 0;
     if (w < 1 || w > 9999 || lv < 1 || lv > 999 || n < 1) return null;
     return { v: 1, n, w, lv, xp: Math.max(0, Math.min(1e6, +r.xp || 0)), picks,
-      hp: Math.max(0.05, Math.min(1, +r.hp || 1)), k: Math.max(0, Math.min(1e7, r.k | 0)), mw: Math.max(0, Math.min(30, r.mw | 0)) };
+      hp: Math.max(0.05, Math.min(1, +r.hp || 1)), k: Math.max(0, Math.min(1e7, r.k | 0)), mw: Math.max(0, Math.min(30, r.mw | 0)), acts: cleanActs(r.acts) };
+  }
+  // the run's active skills (0.24.0), [[id, level], ...] in slot order: at most 3, each once, levels 1-5 (inline list: load() runs before ACTS exists)
+  function cleanActs(a) {
+    const ok = ["meteor", "nova", "chain", "cyclone", "skin", "tidal", "venom", "ward", "fury"], out = [];
+    for (const x of Array.isArray(a) ? a : []) {
+      if (Array.isArray(x) && ok.includes(x[0]) && !out.some(o => o[0] === x[0]) && out.length < 3) out.push([x[0], Math.max(1, Math.min(5, x[1] | 0))]);
+    }
+    return out;
   }
   // where the idle run stands now, for the save; null while there is no live run, undefined while G is not the idle
   // run (a duel's sim borrows G and gives it back), which leaves the saved one alone
@@ -12292,7 +12341,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     if (!G || G.dead) return null;
     if (G.watch || !G.picks) return undefined;
     return { v: 1, n: S.runs, w: G.wave, lv: G.level, xp: Math.round(G.xp), picks: G.picks.slice(),
-      hp: +(G.hp / G.hpMax).toFixed(3), k: G.kills, mw: G.momentumWaves | 0 };
+      hp: +(G.hp / G.hpMax).toFixed(3), k: G.kills, mw: G.momentumWaves | 0, acts: (G.acts || []).map(a => [a.id, a.lv]) };
   }
   /* An item record, from this phone's own save or from another phone, cleaned to its shape: either something itemOf
      can rebuild, or null. Unknown fields are dropped; numbers are clamped as cleanSrc clamps a weapon source. */
@@ -13045,9 +13094,10 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     G.allies.forEach((a, i) => { const r = roster[i]; if (r) { a.uid = r.uid; a.cls = r.cls; } });
     G.rec = null;
     G.partied = MERCS.roster.length > 0;
-    G.handSteps = 0; G.hand = false; G.picks = [];
+    G.handSteps = 0; G.hand = false; G.picks = []; G.acts = []; G.autoLv = 0; SK.close();
     MERCS.roster = [];
-    if (resume) pickUp(resume); else EMB.headStart();
+    G.dungeon = true; G.noBoss = true; G.cleared = 0; G.mini = false; G.embRun = 0;   // 🚪 the engine's own Warden stays away: minibosses and the door instead
+    if (resume) pickUp(resume); else DG.startRun();
     lastWave = G.wave; runStart = G.t; lastLv = G.level; lastHp = G.hp;
     FX.loot = []; FX.dead = []; FX.seen = new Set(); FX.gold = [];
     SOUND.mood(PARTY.members.size ? "party" : "calm");
@@ -13069,6 +13119,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     if (G.momentum) while (G.momentumWaves < r.mw) { G.stats.dmg *= 1.02; G.momentumWaves++; }
     G.wave = r.w; G.foes.length = 0; queueWave();
     G.hp = Math.max(1, Math.min(G.hpMax, Math.round(r.hp * G.hpMax)));
+    G.acts = (r.acts || []).map(([id, lv]) => ({ id, lv, cd: 1.5 }));
     G.resumed = true;   // a picked-up run has no true length, so it stays out of the time-away estimate
   }
 
@@ -13080,10 +13131,10 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     const piles = G.pileGold || 0;   // gold picked up from kills this run, already banked
     S.kills += kills;
     SOUND.fx("fall");
-    const emb = EMB.give(EMB.forRun(wave, wave > S.best));
+    const emb = (G.embRun || 0) + (wave > S.best ? EMB.give(2, "new record") : 0);
     if (wave > S.best) { if (S.best) { setTimeout(() => SOUND.say("record"), 700); setTimeout(() => feel("ecstatic", 3.5, "A new record! Floor " + wave + "!"), 900); } S.best = wave; log(`New record: floor ${wave}`); }
     // The time-away estimate is what the hero earns alone, so a run you steered is left out of it.
-    if (!G.hand && !G.helped && !G.resumed) { S.hist.push({ s: Math.round(secs), g: gold + piles, w: wave, k: kills }); S.hist = S.hist.slice(-12); }
+    if (!G.hand && !G.helped && !G.resumed) { S.hist.push({ s: Math.round(secs), g: gold + piles, w: wave, k: kills, c: G.cleared | 0 }); S.hist = S.hist.slice(-12); }
     log(`Fell on floor ${wave} · ${kills} kills · +${fmt(gold + piles)} gold · 🔶 +${emb}${G.hand ? " · steered" : G.helped ? " · helped" : ""}`);
     drop(wave, false, null, "end");
     autoUpgrade();
@@ -13097,14 +13148,13 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     const dt = Math.min((now - prev) / 1000, 0.25);
     prev = now;
     if (window.SEEDBORN_PAUSED) return;   // the boss fight (web/boss.js) holds the idle run while it is up
+    if (G && !G.dead && SK.wait(dt)) { draw(); paintHud(); DG.hud(); return; }   // ⬆ the level-up cards hold it too, 5 s at most
     if (!G || G.dead) { if (G && G.dead && !G.idleEnded) { G.idleEnded = true; setTimeout(endOfRun, 900); } if (G) draw(); paintHud(); return; }
     acc += dt * S.speed;
     while (acc >= STEP && G && !G.dead) {
       acc -= STEP;
       if (G.pendingLevels > 0) {
-        const o = draftPerks(3);
-        if (o.length) { const pk = autoPickPerk(o); takePerk(pk); G.picks.push(pk.id); }
-        G.pendingLevels--; G.paused = false;
+        if (SK.level()) { acc = 0; break; }   // ⬆ a card is up: the run waits for the pick
         continue;
       }
       /* Hand control: while a finger is on the arena the hero goes where it drags (Seedborn's own joystick, read by
@@ -13115,21 +13165,14 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         if (++G.handSteps === HAND_STEPS) { G.hand = true; log("✋ You are steering — let go and the hero fights on"); }
       } else REPLAY.bot(G);
       const k0 = G.kills, foes0 = G.foes.length ? G.foes.slice() : null;
+      DG.tick();
       update(STEP);
       BELT.step(STEP, G.kills - k0);
+      if (G) SK.step(STEP, G.kills - k0);
       if (G.kills > k0) { onKills(G.kills - k0, foes0); DAY.note("kills", G.kills - k0); }   // gold piles and item drops, on the app's own stream
-      if (G.wave !== lastWave) {
-        if (lastWave % 5 === 0) {
-          log(`Warden of floor ${lastWave} falls`); SOUND.say("wardown"); feel("proud", 3, "We beat the Warden!");
-          nextStage(); BELT.warden();
-          SOUND.mood(PARTY.members.size ? "party" : "calm");
-          drop(lastWave, false, null, "warden");   // a Rare or better (0.16.0)
-          DAY.note("warden", 1);
-        }
-        DAY.note("floor", G.wave);
-        if (G.wave % 5 === 0) { hint("warden"); caption(`👑 Floor ${G.wave}: a Warden!`); feel("scared", 2, "Eek! A Warden!"); SOUND.fx("roar"); setTimeout(() => SOUND.say("warden"), 500); SOUND.mood("boss"); }
-        lastWave = G.wave;
-      }
+      // 🚪 a floor ends when its miniboss is down; past the door only the dungeon boss lets the hero through
+      if (G.dungeon && G.wave > DG.door()) { DG.cleared(DG.door(), true); G.wave = DG.door(); G.foes.length = 0; queueWave(); G.mini = false; lastWave = G.wave; }
+      else if (G.wave !== lastWave) { DG.cleared(lastWave, false); G.mini = false; lastWave = G.wave; DG.entered(G.wave); }
       if (G.level !== lastLv) { lastLv = G.level; SOUND.fx("levelup"); feel("happy", 1.5); }
       if (G.hp < lastHp - 0.5) { SOUND.fx("hurt"); feel("wince", 0.35); }
       lastHp = G.hp;
@@ -13137,7 +13180,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     if (G && !document.hidden && (watched += dt) >= 5) { DAY.note("watch", 5); watched -= 5; }
     ART.dt = dt * S.speed;
     if (G) draw();
-    paintHud();
+    paintHud(); DG.hud();
   }
 
   /* The arena is the band between the top bar and the bottom panel, so the
@@ -13327,7 +13370,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     const n = S.hist.length;
     const avgS = Math.max(20, S.hist.reduce((a, h) => a + h.s, 0) / n);
     const avgG = S.hist.reduce((a, h) => a + h.g, 0) / n;
-    const avgW = Math.round(S.hist.reduce((a, h) => a + h.w, 0) / n);
+    const avgW = Math.min(DG.door(), Math.round(S.hist.reduce((a, h) => a + h.w, 0) / n));
+    const avgC = S.hist.reduce((a, h) => a + (h.c >= 0 ? h.c : 4), 0) / n;   // floors cleared a run (runs from before 0.24.0: 4)
     const runs = Math.floor(away / avgS);
     if (runs < 1) return;
     const gold = Math.round(runs * avgG);
@@ -13337,7 +13381,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     // runs saved before 0.12.0 did not record kills). Capped at 40, so a long night is quick to settle; each kind is
     // rolled as it would have dropped, so the night moves the bad-luck protection as playing would.
     const withK = S.hist.filter(h => h.k >= 0), avgK = withK.length ? withK.reduce((a, h) => a + h.k, 0) / withK.length : 0;
-    const parts = [["end", runs], ["warden", runs * Math.floor(avgW / 5)], ["kill", runs * avgK * ITEM_P]];
+    const parts = [["end", runs], ["warden", runs * Math.floor(avgC / 5)], ["kill", runs * (avgK * ITEM_P + avgC)]];   // floors 5 and 10 a Rare+, every miniboss an item
     const all = parts.reduce((a, [, x]) => a + x, 0), scale = all > 40 ? 40 / all : 1;
     const kinds = parts.flatMap(([how, x]) => Array(Math.round(x * scale)).fill(how));
     const rolls = kinds.length;
@@ -13347,7 +13391,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       if (r.better) { upgrades++; if (r.w) best = r; }
       else { if (!r.sold || r.sold.id !== r.it.id) kept++; if (r.sold) sold++; }
     }
-    const emb = EMB.give(runs * EMB.forRun(avgW, false) * 0.5);   // nights away earn Embers at half the rate of play
+    const emb = EMB.give(runs * Math.floor(avgC / 2) * 0.5);   // nights away earn Embers at half the rate of play
     autoUpgrade();
     save();
     showAway(away, runs, gold, rolls, best, upgrades, kept, sold);
@@ -13380,11 +13424,12 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     <div class="ix-away" hidden></div>
     <div class="ix-unlock" aria-label="Swipe up to unlock"><i></i><i></i><span></span></div>
     <div class="ix-guide" hidden></div>
+    <div class="ix-draft" hidden></div>
     <div class="ix-bottom">
       <div class="ix-belt">
         <button class="ix-flask" aria-label="Potion"><b>🧪</b><span class="ix-pips"><i></i><i></i><i></i></span><em></em></button>
-        <div class="ix-manabox"><div class="ix-mana"><i></i></div>
-          <div class="ix-spells"><button class="ix-ward" aria-label="Ward">🛡️</button><button class="ix-fury" aria-label="Fury">🔥</button></div></div>
+        <div class="ix-manabox">
+          <div class="ix-spells"><button class="ix-act" aria-label="Skill 1"></button><button class="ix-act" aria-label="Skill 2"></button><button class="ix-act" aria-label="Skill 3"></button><button class="ix-cast" aria-label="Skills: Auto or Manual"></button></div></div>
       </div>
       <div class="ix-hand" hidden>✋ Steering · let go for auto</div>
       <div class="ix-run"><span class="ix-floor">Floor 1</span><span class="ix-kills">0 kills</span><span class="ix-plv">Lv 1</span></div>
@@ -13399,7 +13444,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     weapon: q(".ix-weapon"), log: q(".ix-log"), fl: q(".ix-fl b"), kl: q(".ix-kl b"), help: q(".ix-help"), guide: q(".ix-guide"), speed: q(".ix-speed"),
     name: q(".ix-name"), party: q(".ix-party"), lock: q(".ix-lock"), get: q(".ix-get"), stage: q(".ix-stage"), say: q(".ix-say"), portBox: q(".ix-port"), pstat: q(".ix-pstat"), pmem: q(".ix-pmem"),
     plog: q(".ix-plog"), flask: q(".ix-flask"), pips: root.querySelectorAll(".ix-pips i"), flaskT: q(".ix-flask em"),
-    mana: q(".ix-mana i"), ward: q(".ix-ward"), fury: q(".ix-fury"), ask: q(".ix-ask"), duel: q(".ix-duel"), hand: q(".ix-hand"),
+    acts: root.querySelectorAll(".ix-act"), cast: q(".ix-cast"), draft: q(".ix-draft"), ask: q(".ix-ask"), duel: q(".ix-duel"), hand: q(".ix-hand"),
   };
   el.name.textContent = heroName(S.seed);
   el.speed.textContent = paceLabel();
@@ -13436,7 +13481,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     face: "🙂 Tap your hero's face to talk",
     lowhp: "🧪 Health is low · tap the potion",
     noflask: "🧪 Potions refill over time and after each Warden",
-    mana: "🛡️ 🔥 Mana is ready · tap Ward or Fury",
+    draft: "⬆ Level up! Pick a card · passives last the run, actives fill the 3 slots by the potion",
+    acts: "✨ Skills cast themselves in 🤖 Auto · tap 🤖 for ✋ Manual and cast them yourself",
     warden: "👑 A Warden guards every 5th floor · beat it for a new stage",
     fell: "💤 Your hero rests, then starts a new run · gold buys upgrades by itself",
     guide: "❓ Tap ❓ for the guide",
@@ -13457,7 +13503,9 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     gamble: "🎲 Gold buys mystery items here · the deeper your 🏆, the better the odds",
     set: "📖 A set piece! Wear 2, 4 or all 6 of one set for its bonuses · 📖 in 🎒 shows them all",
     sets: "📖 Set bonus on! It counts from your next run · all 6 of a set lends you its element's aura",
-    embers: "🔶 Embers! Every run earns them · spend them in 🔶 on upgrades that last forever",
+    mini: "👹 Every floor ends with a miniboss · beat it for an item and the next floor",
+    door: "🚪 Every 10th floor is a boss's door · tap 👑 Fight dungeon boss, alone or with your Party",
+    embers: "🔶 Embers! Every 2 floors earn one · spend them in 🔶 on upgrades that last forever",
     daily: "📅 Today's goals and chest are waiting in 🔶",
     reroll: "🔮 Each re-roll of an item costs more · keep a new roll and only that property can change again",
   };
@@ -13611,8 +13659,9 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     ]],
     ["Help your hero", [
       ["🧪", "Potion: heals 40%. You hold up to 3 (the dots); one refills every 75 s of play and after every Warden."],
-      ["🔵", "The blue bar is mana, filled by kills. Half a bar casts a spell:"],
-      ["🛡️", "Ward: takes 60% less damage for 6 s."], ["🔥", "Fury: hits harder and faster for 8 s."],
+      ["⬆", "Every level up shows 3 cards: passives (they last the run) and actives. Pick one, or Auto picks after 5 s. A fall clears them all."],
+      ["✨", "Actives sit in the 3 slots by the potion: 🔥 Meteor, ❄️ Frost Nova, ⚡ Chain Lightning, 🌪️ Cyclone, 🪨 Stone Skin, 🌊 Tidal Wave, ☣️ Venom Cloud, 🛡️ Ward, 💢 Fury. The same card again levels it up (to 5). Each dungeon's element turns up more often."],
+      ["🤖", "🤖 Auto casts them when they are ready; tap it for ✋ Manual and cast them yourself. Kills shorten the wait."],
       ["👆", "Hold and drag on the map to steer. Let go and the hero fights on its own."],
     ]],
     ["The world", [
@@ -13757,7 +13806,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
      All of it changes the run, so a helped run is left out of the time-away estimate, like a steered one, and is
      never a duel (duels replay bot-only runs). Timers run on sim time, so 3/4 speed refills at 3/4 pace. */
   const BELT = (() => {
-    const FLASK_S = 75, HEAL = 0.4, COST = 50, WARD_S = 6, WARD_DR = 0.6, FURY_S = 8, MANA_KILL = 2.5, MANA_WARDEN = 25;
+    const FLASK_S = 75, HEAL = 0.4, WARD_S = 6, WARD_DR = 0.6, FURY_S = 8;
     function help() { if (!G.helped) { G.helped = true; } }
     function potion() {
       if (!G || G.dead || S.flasks <= 0 || G.hp >= G.hpMax - 0.5) { SOUND.fx("click"); return; }
@@ -13769,40 +13818,239 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       MOOD.plea = clockS() + 8;
       save();
     }
-    function ward() {
-      if (!G || G.dead || S.mana < COST || G.wardT > 0) { SOUND.fx("click"); return; }
-      S.mana -= COST; help();
-      G.wardAdd = Math.max(0, Math.min(0.9 - G.dr, WARD_DR)); G.dr += G.wardAdd; G.wardT = WARD_S;
+    // since 0.24.0 Ward and Fury are actives in the skill slots (SK below): no mana, a level from the draft
+    function ward(lv = 1) {
+      if (!G || G.dead || G.wardT > 0) return false;
+      G.wardAdd = Math.max(0, Math.min(0.9 - G.dr, WARD_DR + 0.04 * (lv - 1))); G.dr += G.wardAdd; G.wardT = WARD_S + 0.5 * (lv - 1);
       SOUND.fx("chest"); feel("brave", 2, "Shields up, here we go!");
+      return true;
     }
-    function fury() {
-      if (!G || G.dead || S.mana < COST || G.furyT > 0) { SOUND.fx("click"); return; }
-      S.mana -= COST; help();
-      const st = G.stats; G.furyAdd = { dmg: st.dmg * 0.5, rof: st.rof * 0.4, spd: G.moveSpd * 0.15 };
-      st.dmg += G.furyAdd.dmg; st.rof += G.furyAdd.rof; G.moveSpd += G.furyAdd.spd; G.furyT = FURY_S;
+    function fury(lv = 1) {
+      if (!G || G.dead || G.furyT > 0) return false;
+      const st = G.stats, k = 0.5 + 0.1 * (lv - 1); G.furyAdd = { dmg: st.dmg * k, rof: st.rof * 0.4, spd: G.moveSpd * 0.15 };
+      st.dmg += G.furyAdd.dmg; st.rof += G.furyAdd.rof; G.moveSpd += G.furyAdd.spd; G.furyT = FURY_S + 0.5 * (lv - 1);
       SOUND.fx("roar"); feel("proud", 2, "Raaah! Fury!");
+      return true;
     }
     function step(dt, kills) {
       if (S.flasks < 3 && (S.flaskT += dt) >= FLASK_S) { S.flasks++; S.flaskT = 0; caption("🧪 A potion refilled"); }
-      if (kills > 0) S.mana = Math.min(100, S.mana + kills * MANA_KILL);
       if (G.wardT > 0 && (G.wardT -= dt) <= 0) { G.dr -= G.wardAdd; G.wardAdd = 0; }
       if (G.furyT > 0 && (G.furyT -= dt) <= 0) { const a = G.furyAdd; G.stats.dmg -= a.dmg; G.stats.rof -= a.rof; G.moveSpd -= a.spd; G.furyAdd = null; }
     }
-    function warden() { if (S.flasks < 3) S.flasks++; S.mana = Math.min(100, S.mana + MANA_WARDEN); }
+    function warden() { if (S.flasks < 3) S.flasks++; }
     const tap = (b, f) => b.addEventListener("click", e => { e.stopPropagation(); f(); });
-    tap(el.flask, potion); tap(el.ward, ward); tap(el.fury, fury);
+    tap(el.flask, potion);
     function paint() {
-      if (S.mana >= COST && G && !G.dead) hint("mana");
       el.pips.forEach((p, i) => p.classList.toggle("on", i < S.flasks));
       el.flaskT.style.width = S.flasks < 3 ? (S.flaskT / FLASK_S) * 100 + "%" : "0";
       const live = G && !G.dead, low = live && G.hp / G.hpMax < 0.3;
       el.flask.disabled = !live || S.flasks <= 0;
       el.flask.classList.toggle("beg", low && S.flasks > 0);
-      el.mana.style.width = S.mana + "%";
-      el.ward.disabled = !live || S.mana < COST; el.ward.classList.toggle("on", !!(live && G.wardT > 0));
-      el.fury.disabled = !live || S.mana < COST; el.fury.classList.toggle("on", !!(live && G.furyT > 0));
+      SK.paint();
     }
     return { potion, ward, fury, step, warden, paint };
+  })();
+
+  /* ---------- ✨ skills: the level-up draft and the 3 active slots (IDLE-DG 2) ----------
+     Owner 6 Dec: "See archero but has passive and active." Picked (table 6): every level up shows 3 cards mixing
+     passives (Seedborn's own perks) and actives; whoever is watching picks, and after 5 s Auto picks. On the lock
+     screen, and for the levels a new attempt starts with, Auto picks without a card. Table 7: up to 3 active slots,
+     drafted from one active per element plus Ward and Fury; the same card again levels it (to 5); the dungeon's own
+     element turns up more often; a fall clears them with the perks. Actives cast themselves in 🤖 Auto and wait for a
+     tap in ✋ Manual. Each has its own cooldown (no mana), and every kill takes a little off it. Damage goes through
+     Seedborn's foeHurt, so its own death check counts the kill, the XP and the drops. Numbers are a share of one
+     bullet's damage (G.stats.dmg), so they grow with the weapon and the perks. */
+  const ACTS = [
+    { id: "meteor", e: "🔥", name: "Meteor", el: "Ember", cd: 7, txt: "A meteor falls on the thickest crowd" },
+    { id: "nova", e: "❄️", name: "Frost Nova", el: "Frost", cd: 8, txt: "Hurts and freezes everything close" },
+    { id: "chain", e: "⚡", name: "Chain Lightning", el: "Spark", cd: 5, txt: "Jumps from foe to foe" },
+    { id: "cyclone", e: "🌪️", name: "Cyclone", el: "Gale", cd: 9, txt: "A whirlwind round the hero for 4 s" },
+    { id: "skin", e: "🪨", name: "Stone Skin", el: "Stone", cd: 12, txt: "Half the damage for 5 s, and some life back" },
+    { id: "tidal", e: "🌊", name: "Tidal Wave", el: "Tide", cd: 9, txt: "Hits and pushes back everything near" },
+    { id: "venom", e: "☣️", name: "Venom Cloud", el: "Venom", cd: 9, txt: "A poison cloud on the foes for 5 s" },
+    { id: "ward", e: "🛡️", name: "Ward", el: null, cd: 14, txt: "60% less damage for 6 s" },
+    { id: "fury", e: "💢", name: "Fury", el: null, cd: 18, txt: "Hits harder and faster for 8 s" },
+  ];
+  const THEME_E = { Damage: "⚔️", Defence: "🛡", Utility: "🧭", Aura: "🌀", Rare: "💎" };
+  const SK = (() => {
+    const MAX_LV = 5, SLOTS = 3, PICK_S = 5, KILL_CD = 0.1;
+    const A = id => ACTS.find(a => a.id === id);
+    const col = a => { const e = a.el && ELEMENTS.find(x => x.id === a.el); return e ? e.col : a.id === "ward" ? "#7fc4ff" : "#ff8a3a"; };
+    let card = null;   // the open draft: { opts, left }
+    if (!/^(auto|hand)$/.test(S.cast || "")) S.cast = "auto";
+    const pow = lv => 1 + 0.35 * (lv - 1);
+    const hit = () => Math.max(1, G.stats.dmg);
+    const near = (x, y, r) => G.foes.filter(f => ddist2(f.x, f.y, x, y) < r * r);
+    const closest = (x, y, r, skip) => { let b = null, bd = r * r; for (const f of G.foes) { if (skip && skip.has(f)) continue; const d = ddist2(f.x, f.y, x, y); if (d < bd) { bd = d; b = f; } } return b; };
+    const ring = (x, y, max, c) => G.fx.push({ x, y, r: 4, max, col: c, t: 0 });
+    function hurt(f, dmg) { foeHurt(f, dmg); f.hit = 0.1; f.lastHit = null; f.lastHitBoom = false; }
+    function freeze(f, secs) {
+      if (f.frzT === undefined || f.frzT < G.t) { if (f.spd0 === undefined) f.spd0 = f.spd; f.spd = f.spd0 * (f.type && f.type.heavy ? 0.6 : 0.25); }
+      f.frzT = G.t + secs;
+    }
+    // the crowd's heart: the foe with most others within r, among those the hero can reach
+    function crowd(r, reach) {
+      let b = null, bn = -1;
+      for (const f of near(G.px, G.py, reach)) { const n = near(f.x, f.y, r).length + (f.mini ? 2 : 0); if (n > bn) { bn = n; b = f; } }
+      return b;
+    }
+    // each returns false when there is nothing to cast at, and keeps its cooldown
+    const CAST = {
+      meteor(lv) { const t = crowd(75, 320); if (!t) return false; const c = col(A("meteor"));
+        for (const f of near(t.x, t.y, 75 + 5 * lv)) hurt(f, hit() * 10 * pow(lv)); ring(t.x, t.y, 90, c); ring(t.x, t.y, 50, "#ffd76a"); return true; },
+      nova(lv) { const fs = near(G.px, G.py, 130); if (!fs.length) return false;
+        for (const f of fs) { hurt(f, hit() * 3 * pow(lv)); freeze(f, 1.5 + 0.3 * lv); } ring(G.px, G.py, 135, col(A("nova"))); return true; },
+      chain(lv) { let f = closest(G.px, G.py, 260); if (!f) return false; const seen = new Set(), c = col(A("chain"));
+        for (let n = 0; f && n < 3 + lv; n++) { seen.add(f); hurt(f, hit() * 4 * pow(lv)); ring(f.x, f.y, 26, c); f = closest(f.x, f.y, 150, seen); } return true; },
+      cyclone(lv) { if (!near(G.px, G.py, 160).length) return false; G.skZones.push({ k: "cyclone", lv, until: G.t + 4, next: 0, every: 0.25 }); return true; },
+      skin(lv) { if (G.skinT > 0) return false; G.skinAdd = Math.max(0, Math.min(0.9 - G.dr, 0.5)); G.dr += G.skinAdd; G.skinT = 5 + 0.5 * (lv - 1);
+        G.hp = Math.min(G.hpMax, G.hp + G.hpMax * 0.06 * pow(lv)); ring(G.px, G.py, 60, col(A("skin"))); return true; },
+      tidal(lv) { const fs = near(G.px, G.py, 160); if (!fs.length) return false;
+        for (const f of fs) { hurt(f, hit() * 3.5 * pow(lv)); const d = Math.hypot(f.x - G.px, f.y - G.py) || 1, m = foeMass(f) * 80; f.x += (f.x - G.px) / d * m; f.y += (f.y - G.py) / d * m; }
+        ring(G.px, G.py, 165, col(A("tidal"))); return true; },
+      venom(lv) { const t = crowd(75, 300); if (!t) return false; G.skZones.push({ k: "venom", lv, x: t.x, y: t.y, until: G.t + 5, next: 0, every: 0.5 }); return true; },
+      ward: lv => BELT.ward(lv),
+      fury: lv => BELT.fury(lv),
+    };
+    // Auto's judgement: cast an attack when there is something to hit, a guard when it is needed
+    function wanted(id) {
+      const fs = G.foes, mini = fs.some(f => f.mini && ddist2(f.x, f.y, G.px, G.py) < 260 * 260), hurtNow = G.hp / G.hpMax < 0.6;
+      const close = r => near(G.px, G.py, r).length;
+      switch (id) {
+        case "nova": case "cyclone": return close(120) >= 2 || (mini && close(140) > 0);
+        case "tidal": return close(150) >= 3 || close(60) > 0;
+        case "skin": case "ward": return hurtNow || (mini && close(180) > 0);
+        case "fury": return mini || fs.length >= 6;
+        default: return fs.length > 0;
+      }
+    }
+    function cast(i, hand) {
+      const a = G && !G.dead && G.acts && G.acts[i];
+      if (!a || a.cd > 0) { if (hand) SOUND.fx("click"); return false; }
+      if (!CAST[a.id](a.lv)) { if (hand) SOUND.fx("click"); return false; }
+      a.cd = A(a.id).cd;
+      if (hand) G.helped = true;   // a cast by hand changes the run, as a potion does: it stays out of the time-away estimate
+      if (a.id !== "ward" && a.id !== "fury") SOUND.fx("chest");
+      return true;
+    }
+    function step(dt, kills) {
+      if (!G.acts) return;
+      if (!G.skZones) G.skZones = [];
+      for (const a of G.acts) if (a.cd > 0) a.cd = Math.max(0, a.cd - dt - kills * KILL_CD);
+      // the lasting ones: Cyclone follows the hero, Venom stays where it fell
+      for (let i = G.skZones.length - 1; i >= 0; i--) {
+        const z = G.skZones[i];
+        if (G.t >= z.until) { G.skZones.splice(i, 1); continue; }
+        if ((z.next -= dt) > 0) continue;
+        z.next = z.every;
+        const x = z.k === "cyclone" ? G.px : z.x, y = z.k === "cyclone" ? G.py : z.y, r = z.k === "cyclone" ? 85 : 75;
+        for (const f of near(x, y, r)) hurt(f, hit() * (z.k === "cyclone" ? 1.2 : 1.5) * pow(z.lv));
+        ring(x, y, r, col(A(z.k)));
+      }
+      for (const f of G.foes) if (f.frzT !== undefined && f.frzT < G.t && f.spd0 !== undefined) { f.spd = f.spd0; f.frzT = undefined; }
+      if (G.skinT > 0 && (G.skinT -= dt) <= 0) { G.dr -= G.skinAdd; G.skinAdd = 0; }
+      if (S.cast === "auto" || WALL) G.acts.forEach((a, i) => { if (a.cd <= 0 && wanted(a.id)) cast(i, false); });
+    }
+
+    /* the draft */
+    function eligible() {
+      const have = G.acts || [];
+      return ACTS.filter(a => { const s = have.find(x => x.id === a.id); return s ? s.lv < MAX_LV : have.length < SLOTS; });
+    }
+    function draft() {
+      const acts = eligible(), elm = DG.el(), here = elm && elm.id;
+      const want = acts.length ? (perkRand() < 0.4 ? 2 : 1) : 0;
+      const out = draftPerks(3 - want).map(p => ({ k: "p", p }));
+      let n = Math.min(acts.length, 3 - out.length);
+      while (n-- > 0 && acts.length) {   // the dungeon's own element is 2.5 times as likely
+        const w = acts.map(a => a.el === here ? 2.5 : 1);
+        let r = perkRand() * w.reduce((s, x) => s + x, 0), i = 0;
+        while (i < acts.length - 1 && (r -= w[i]) > 0) i++;
+        out.push({ k: "a", a: acts.splice(i, 1)[0] });
+      }
+      for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(perkRand() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+      return out;
+    }
+    function take(o) {
+      if (o.k === "p") { takePerk(o.p); G.picks.push(o.p.id); return; }
+      const s = G.acts.find(x => x.id === o.a.id);
+      if (s) s.lv++; else { G.acts.push({ id: o.a.id, lv: 1, cd: 1 }); hint("acts"); }
+    }
+    function done(o) {
+      take(o);
+      G.pendingLevels--; if (G.autoLv > 0) G.autoLv--; G.paused = false;
+    }
+    // the frame loop asks at every pending level; true = a card is up and the run waits
+    function level() {
+      if (card) return true;
+      const opts = draft();
+      if (!opts.length) { G.pendingLevels--; if (G.autoLv > 0) G.autoLv--; return false; }
+      if (G.autoLv > 0 || WALL || document.hidden || G.watch) { done(opts[Math.floor(perkRand() * opts.length)]); return false; }
+      open(opts);
+      return true;
+    }
+    const label = o => o.k === "p"
+      ? { e: THEME_E[o.p.theme] || "✨", name: o.p.name, txt: o.p.desc, tag: "Passive" + ((G.perks[o.p.id] | 0) ? ` · ${(G.perks[o.p.id] | 0) + 1}/${o.p.max}` : "") }
+      : (() => { const s = G.acts.find(x => x.id === o.a.id); return { e: o.a.e, name: o.a.name, txt: o.a.txt, tag: s ? `Active · Lv ${s.lv + 1}` : "New active" + (o.a.el ? ` · ${o.a.el}` : ""), act: 1 }; })();
+    function open(opts) {
+      card = { opts, left: PICK_S };
+      const d = el.draft;
+      d.replaceChildren();
+      const t = $("div"); t.className = "ix-dt"; t.textContent = `⬆ Level ${G.level - G.pendingLevels + 1} · pick one`;
+      const row = $("div"); row.className = "ix-dc";
+      opts.forEach((o, i) => {
+        const L = label(o), b = $("button"); b.className = "ix-card" + (L.act ? " act" : "");
+        b.innerHTML = `<b></b><strong></strong><span></span><em></em>`;
+        b.children[0].textContent = L.e; b.children[1].textContent = L.name; b.children[2].textContent = L.txt; b.children[3].textContent = L.tag;
+        b.addEventListener("click", e => { e.stopPropagation(); pick(i); });
+        row.append(b);
+      });
+      const bar = $("div"); bar.className = "ix-dbar"; bar.innerHTML = "<i></i>";
+      const au = $("div"); au.className = "ix-dau"; au.textContent = "🤖 Auto picks in 5 s";
+      d.append(t, row, bar, au);
+      d.hidden = false;
+      SOUND.fx("levelup");
+      hint("draft");
+    }
+    function pick(i) {
+      if (!card || !G || G.dead) return close();
+      const o = card.opts[i];
+      close();
+      done(o);
+      paint();
+    }
+    function close() { card = null; el.draft.hidden = true; }
+    // each frame while a card is up (real time, not sim time: 5 s on the clock at any speed)
+    function wait(dt) {
+      if (!card) return false;
+      if (document.hidden || WALL) { pick(Math.floor(perkRand() * card.opts.length)); return false; }
+      card.left -= dt;
+      const i = el.draft.querySelector(".ix-dbar i"), a = el.draft.querySelector(".ix-dau");
+      if (i) i.style.width = Math.max(0, card.left / PICK_S) * 100 + "%";
+      if (a) a.textContent = `🤖 Auto picks in ${Math.max(1, Math.ceil(card.left))} s`;
+      if (card.left <= 0) { pick(Math.floor(perkRand() * card.opts.length)); return false; }
+      return true;
+    }
+
+    /* the slots */
+    el.acts.forEach((b, i) => b.addEventListener("click", e => { e.stopPropagation(); if (S.cast === "hand") cast(i, true); else { hint("acts"); SOUND.fx("click"); } }));
+    el.cast.addEventListener("click", e => { e.stopPropagation(); S.cast = S.cast === "auto" ? "hand" : "auto"; log(S.cast === "auto" ? "🤖 Skills cast themselves" : "✋ Manual: tap a skill to cast it"); paint(); save(); });
+    function paint() {
+      const live = G && !G.dead && G.acts;
+      el.acts.forEach((b, i) => {
+        const a = live && G.acts[i], d = a && A(a.id);
+        b.textContent = d ? d.e : "＋";
+        b.classList.toggle("empty", !d);
+        b.dataset.lv = d ? a.lv : "";
+        b.style.setProperty("--cd", d && a.cd > 0 ? (a.cd / d.cd).toFixed(3) : 0);
+        b.classList.toggle("ready", !!(d && a.cd <= 0));
+        b.disabled = !d;
+        b.setAttribute("aria-label", d ? `${d.name} Lv ${a.lv}` : `Skill ${i + 1}: empty`);
+      });
+      el.cast.textContent = S.cast === "auto" ? "🤖" : "✋";
+      el.cast.classList.toggle("on", S.cast === "auto");
+    }
+    return { ACTS, level, wait, step, cast, close, paint, draft, take, pick, open: () => !!card };
   })();
 
 
@@ -16157,12 +16405,10 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     { id: "vigor", sym: "❤️", name: "Vigor", max: 25, each: "+6% life", cost: l => 5 + 4 * l },
     { id: "greed", sym: "🪙", name: "Greed", max: 20, each: "+5% gold", cost: l => 6 + 5 * l },
     { id: "night", sym: "🌙", name: "Long Night", max: 4, each: "+1 h of time away (8 h → 12 h)", cost: l => 30 * (l + 1) },
-    { id: "start", sym: "🪜", name: "Head Start", max: 6, each: "new runs start 5 floors higher, with levels to match (up to your 🏆 − 5)", cost: l => 25 * (l + 1) },
+    { id: "feet", sym: "👟", name: "Swift Feet", max: 6, each: "+3% move speed", cost: l => 25 * (l + 1) },   // was Head Start (0.23.0)
   ];
   const EMB = {
     lv: id => S.emb.lv[id] | 0,
-    // per run: one per Warden passed (floors 5, 10, ...), two more for a new record; at least one
-    forRun: (wave, record) => Math.max(1, Math.floor((wave - 1) / 5)) + (record ? 2 : 0),
     give(n, why) {
       n = Math.max(0, Math.round(n)); if (!n) return 0;
       S.emb.n = Math.min(1e7, S.emb.n + n); S.emb.tot = Math.min(1e9, S.emb.tot + n);
@@ -16175,35 +16421,27 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       if (!u || l >= u.max || S.emb.n < u.cost(l)) return false;
       S.emb.n -= u.cost(l); S.emb.lv[id] = l + 1;
       SOUND.fx("upgrade"); feel("proud", 2.2, "I feel it! Stronger for good!");
-      log(`🔶 ${u.name} ${l + 1}/${u.max} · ${u.each}${id === "night" || id === "start" ? "" : " · from the next run"}`);
+      log(`🔶 ${u.name} ${l + 1}/${u.max} · ${u.each}${id === "night" ? "" : " · from the next run"}`);
       save(); DAY.paintBtn(); return true;
     },
     // Seedborn's vault upgrades, plus Might and Vigor, for the one startGame call that makes an idle run
     wrap(vaultApply) {
       return function (x) {
-        const b = vaultApply.call(VAULT, x), m = EMB.lv("might"), v = EMB.lv("vigor");
+        const b = vaultApply.call(VAULT, x), m = EMB.lv("might"), v = EMB.lv("vigor"), f = EMB.lv("feet");
+        if (f) b.moveMult = b.moveMult * (1 + 0.03 * f);
         if (m) b.stats.dmg = b.stats.dmg * (1 + 0.06 * m);
         if (v) b.bonusHp = b.bonusHp + Math.round((100 + ((x.stats && x.stats.hp) || 0) + b.bonusHp) * 0.06 * v);
         return b;
       };
     },
     afterStart() { G.goldFind = (G.goldFind || 0) + 0.05 * EMB.lv("greed"); },
-    startFloor() { return 1 + 5 * Math.min(EMB.lv("start"), Math.floor(Math.max(0, S.best - 5) / 5)); },
-    headStart() {
-      const f = EMB.startFloor();
-      if (f <= 1) return;
-      const lv = 1 + Math.round((f - 1) / 3);   // about the level a hero has reached by then
-      G.level = lv; G.xp = 0; G.xpNext = xpNeed(lv); G.pendingLevels = lv - 1;   // the frame loop drafts those perks
-      G.wave = f; G.foes.length = 0; queueWave();
-      log(`🪜 Head Start: floor ${f}, Lv ${lv}`);
-    },
     awayCap: () => AWAY_CAP_S + 3600 * EMB.lv("night"),
   };
 
   const DAY_GOALS = {
     kills: { sym: "⚔️", text: n => `Defeat ${n} monsters`, need: () => 250 },
-    floor: { sym: "🏰", text: n => `Reach floor ${n} in one run`, need: () => Math.max(6, Math.round(S.best * 0.7)) },
-    warden: { sym: "👑", text: n => `Beat ${n} Wardens`, need: () => 4 },
+    floor: { sym: "🏰", text: n => `Clear ${n} floors`, need: () => 20 },
+    warden: { sym: "👹", text: n => `Beat ${n} minibosses`, need: () => 10 },   // the id from 0.23.0, when it counted Wardens
     boss: { sym: "🐉", text: () => "Win a boss fight", need: () => 1 },
     watch: { sym: "👀", text: n => `Watch your hero for ${Math.round(n / 60)} minutes`, need: () => 300 },
   };
@@ -16232,7 +16470,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       DAY.roll();
       for (const g of S.day.g) {
         if (g.id !== id || g.h >= g.n) continue;
-        g.h = id === "floor" ? Math.max(g.h, x) : g.h + x;
+        g.h = g.h + x;
         if (g.h >= g.n) {
           g.h = g.n; SOUND.fx("chest");
           caption(`📅 Goal done: ${DAY_GOALS[id].text(g.n)} · claim it in 🔶`, 4);
@@ -16285,7 +16523,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       x.onclick = e => { e.stopPropagation(); g.hidden = true; };
       const head = $("div", "ix-gh", g);
       $("b", "", head).textContent = `🔶 ${fmt(S.emb.n)} Embers`;
-      $("div", "ix-en", head).textContent = "Every run earns Embers: one per Warden it passes, two more for a new record. They buy upgrades that last forever.";
+      $("div", "ix-en", head).textContent = "Every 2 floors cleared earn an Ember, a new record 2 more, a dungeon boss more still. They buy upgrades that last forever.";
       $("div", "ix-gt", g).textContent = "📅 Today";
       const c = $("div", "ix-er", g), st = DAY.streakIfOpened();
       $("span", "ix-gs", c).textContent = "🎁";
@@ -16314,19 +16552,110 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         $("span", "ix-gs", r).textContent = u.sym;
         const t = $("span", "ix-et", r);
         $("b", "", t).textContent = `${u.name} ${l}/${u.max}`;
-        $("div", "ix-en", t).textContent = u.id === "start" && l ? `${u.each} · now floor ${EMB.startFloor()}` : u.each;
+        $("div", "ix-en", t).textContent = u.each;
         if (l >= u.max) { $("span", "ix-ep", r).textContent = "MAX"; continue; }
         const b = $("button", "go", r), cost = u.cost(l); b.textContent = `🔶 ${cost}`; b.disabled = S.emb.n < cost;
         b.onclick = e => { e.stopPropagation(); EMB.buy(u.id); DAY.paint(); };
       }
     },
   };
+  /* ---------- 🚪 the endless dungeon (0.24.0) ----------
+     Owner 6 Dec: "Endless dungeon that has boss door every 10 floors. Miniboss every floor but dungeon boss needs active
+     choosing to fight as solo or party. 'Fight dungeon boss' button only appears every 10th flr. The game won't
+     progress unless dungeon boss is beaten. Every dungeon of 10 floors change the environment. Each dungeon is themed
+     with elements." Then "See archero but has passive and active", and the recommended row of every table:
+     - dungeon n is floors 10n-9 .. 10n; every floor ends with a miniboss (the engine's own Warden is switched off);
+     - floor 10n is the boss's door: past it the floor starts over (the hero farms it) until the dungeon boss is beaten
+       in web/boss.js, which only offers the fight there;
+     - a fall starts the next attempt on the dungeon's first floor, with levels to match, and perks drafted afresh;
+     - the 5 environments each carry an element, and the cycle comes round again one Torment tier harder. */
+  const DG = {
+    ENV_EL: { crypt: "Venom", graveyard: "Gale", meadhall: "Stone", hollow: "Ember", frost: "Frost" },
+    MINI: ["Brute", "Stalker", "Hulk", "Shade", "Ravager", "Golem", "Fiend", "Reaver", "Horror"],
+    door: () => 10 * S.dg,
+    first: () => 10 * (S.dg - 1) + 1,
+    env: () => stageAt(S.dg - 1),
+    el() { return ELEMENTS.find(e => e.id === DG.ENV_EL[DG.env()]) || null; },
+    tier: () => Math.min(10, Math.floor((S.dg - 1) / 5)),   // dungeons 1-5 Normal, 6-10 Torment I, ...
+    atDoor() { return !!(G && !G.dead && G.dungeon && G.wave >= DG.door()); },
+    // a new attempt: the dungeon's first floor, at about the level a hero has by then (the frame loop drafts those perks)
+    startRun() {
+      const f = DG.first();
+      if (f <= 1) return;
+      const lv = 1 + Math.round((f - 1) / 3);
+      G.level = lv; G.xp = 0; G.xpNext = xpNeed(lv); G.pendingLevels = G.autoLv = lv - 1;
+      G.wave = f; G.foes.length = 0; queueWave();
+    },
+    // every step: once the floor's own monsters have all come, its miniboss comes (a Warden at a third of its life)
+    tick() {
+      if (!G.dungeon || G.mini || G.spawnQueue > 0) return;
+      G.mini = true;
+      const p = edgePoint(worldRand), b = makeFoe(FOE_TYPES.boss, G.wave, p.x, p.y), el = DG.el();
+      b.hp = b.hpMax = Math.max(1, b.hpMax * 0.35); b.dmg *= 0.7; b.r = Math.round(b.r * 0.8); b.mini = true; b.spawnT = G.t;
+      b.nemesis = { name: `${el ? el.id : "Dread"} ${DG.MINI[G.wave % DG.MINI.length]}`, word: null, tint: el ? el.col : FOE_TYPES.boss.col2 };
+      G.foes.push(b);
+      hint("mini");
+    },
+    // a floor's miniboss is down: an item (a Rare or better on floors 5 and 10), an Ember every 2 floors, the day's goals
+    cleared(f, again) {
+      G.cleared = (G.cleared | 0) + 1;
+      DAY.note("warden", 1); DAY.note("floor", 1);
+      if (G.cleared % 2 === 0) G.embRun = (G.embRun | 0) + EMB.give(1);
+      const big = f % 5 === 0;
+      drop(f, false, null, big ? "warden" : "kill");
+      if (big) { BELT.warden(); SOUND.say("wardown"); feel("proud", 2.4, "Miniboss down!"); }
+      else SOUND.fx("bones");
+      if (again && !G.farmTold) { G.farmTold = true; log(`🚪 Floor ${f} again · only the dungeon boss opens the door`); }
+      else if (big && !again) log(`👹 Floor ${f}: miniboss down`);
+    },
+    entered(w) {
+      if (w !== DG.door()) return;
+      caption(`🚪 Floor ${w}: the dungeon boss's door · tap 👑 Fight dungeon boss`, 4.5, true); hint("door");
+      feel("scared", 2, "The boss's door!"); SOUND.fx("roar"); SOUND.mood("boss");
+    },
+    // web/boss.js, on a win: if that was this dungeon's boss and the hero is at its door, the door opens
+    won(bossId) {
+      if (!DG.atDoor() || bossId !== DG.env()) return false;
+      const was = S.dg;
+      S.dg = Math.min(9999, S.dg + 1);
+      DG.setEnv();
+      G.wave = DG.first(); G.foes.length = 0; queueWave(); G.mini = false; G.farmTold = false; lastWave = G.wave;
+      SOUND.mood(PARTY.members.size ? "party" : "calm");
+      log(`🚪 Dungeon ${was} cleared! On to dungeon ${S.dg}`);
+      save();
+      return true;
+    },
+    // the environment and its element follow the dungeon, with the stage banner
+    setEnv() {
+      stagePrev = ART.stageId(); stageT0 = performance.now() / 1000;
+      S.stage = S.dg - 1;
+      const st = ART.setStage(stageAt(S.stage));
+      if (!st) return;
+      const elm = DG.el();
+      el.stage.innerHTML = "";
+      $("small", "", el.stage).textContent = `Dungeon ${S.dg}${DG.tier() ? ` · ${TORMENT[DG.tier()]}` : ""}`;
+      $("b", "", el.stage).textContent = `${st.name}${elm ? ` · ${elm.id}` : ""}`;
+      el.stage.hidden = false; el.stage.classList.remove("in"); void el.stage.offsetWidth; el.stage.classList.add("in");
+      clearTimeout(DG.setEnv.t); DG.setEnv.t = setTimeout(() => { el.stage.hidden = true; }, 3600);
+      SOUND.fx("chest");
+    },
+    // the floor line under the map (loot.js paints it plainly; this adds where the hero is in the dungeon)
+    hud() {
+      if (!G || !G.dungeon) return;
+      const door = G.wave >= DG.door();
+      const t = `Dungeon ${S.dg} · Floor ${G.wave}${door ? " · 🚪 Boss door" : ` (${G.wave - DG.first() + 1}/10)`}`;
+      if (el.floor.textContent !== t) el.floor.textContent = t;
+      el.fl.parentNode.classList.toggle("boss", door);
+    },
+  };
+  const TORMENT = ["Normal", "Torment I", "Torment II", "Torment III", "Torment IV", "Torment V", "Torment VI", "Torment VII", "Torment VIII", "Torment IX", "Torment X"];
+
   const embEl = $("div", "ix-guide ix-emb", root); embEl.hidden = true;
   embEl.addEventListener("click", e => e.stopPropagation());
   el.embB = root.querySelector(".ix-embb");
   el.embB.addEventListener("click", e => { e.stopPropagation(); if (!invEl.hidden) INV.close(); el.guide.hidden = true; embEl.hidden ? DAY.open() : (embEl.hidden = true); });
   GUIDE.splice(1, 0, ["Embers and the day", [
-    ["🔶", "Embers: every run earns them, one per Warden passed and two more for a new record. Spend them in 🔶 on upgrades that never go away."],
+    ["🔶", "Embers: every 2 floors cleared earn one, a new record 2 more, a dungeon boss more still. Spend them in 🔶 on upgrades that never go away."],
     ["📅", "Every day: three goals and a chest. Open the chest on days in a row and it grows; day 7 adds an item."],
     ["👥", "The first Party Boss you win each day gives a bonus chest."],
   ]]);
@@ -16585,8 +16914,9 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     sets: { SETS, SET_P, setFor, setBonus, setOwned, maybeSet, beams: () => FX.loot },
     drops: { LUCK, LUCK_START, ITEM_P, chooseDrop, tierAt, luckHz, made: () => dropsMade },
     // for net.js (internet duels), which lives in its own file: the few inner things it needs, and nothing it could use to move gold
-    newRun, daily: DAY, embers: EMB, emberUps: EMB_UPS, hooks: { cleanRun, catchUp, cleanDay, cleanEmb, batt: BATT, log, feel, caption, hint, cleanSrc, heroLevel, computed, ref: REF, wall: WALL, mySrc: () => DUEL.mySrc(), vibe } };   // console hooks for testing
+    newRun, daily: DAY, embers: EMB, dungeon: DG, skills: SK, emberUps: EMB_UPS, hooks: { cleanRun, catchUp, cleanDay, cleanEmb, batt: BATT, log, feel, caption, hint, cleanSrc, heroLevel, computed, ref: REF, wall: WALL, mySrc: () => DUEL.mySrc(), vibe } };   // console hooks for testing
 
+  S.stage = S.dg - 1;   // 🚪 the environment is the dungeon's (it used to change at every Warden)
   settleAway();
   ART.setStage(stageAt(S.stage));
   if (WALL) root.classList.add("wall");
@@ -17137,7 +17467,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   document.head.appendChild(css);
 
   const open = document.createElement("button");
-  open.className = "bx-open"; open.textContent = "👑 Boss"; open.setAttribute("aria-label", "Fight the boss");
+  open.className = "bx-open"; open.textContent = "👑 Fight dungeon boss"; open.setAttribute("aria-label", "Fight the dungeon boss"); open.hidden = true;
   document.body.appendChild(open);
 
   const root = document.createElement("div");
@@ -17839,6 +18169,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         IDLE.daily.note("boss", 1);
         if (F.heroes.length > 1) F.pchest = IDLE.daily.partyChest();
       } catch (_) {}
+      F.door = false; try { F.door = !!(IDLE.dungeon && IDLE.dungeon.won(F.def.id)); } catch (_) {}   // 🚪 the next dungeon
       JUICE.stop = 0; JUICE.lastStop = -1e9; JUICE.hitStop(60); JUICE.shake(8, 260);
       sfx("bossWin"); haptic("drop");
     }
@@ -17854,13 +18185,14 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     card.innerHTML = win
       ? `<h2>👑 Victory!</h2>${F.def.name} · ${TIERS[F.tier]} falls in ${time} · ${pd}<br><b>+🪙 ${fmt(F.paid)} gold${F.emb ? ` · 🔶 +${F.emb}` : ""}</b>
          ${meter}${F.pchest ? `<div class="first pchest">👥 Today's Party Boss chest: 🔶 ${F.pchest.emb}${F.pchest.it ? " · an item → 🎒" : ""}</div>` : ""}${first ? `<div class="first">🎁 FIRST CLEAR! ${it ? `<span style="color:${col}">${it.tier.label}</span> item → 🎒` : ""}${first.unlocked ? ` · 👑 ${TIERS[F.tier + 1]} unlocked` : ""}</div>` : ""}
-         <div>${next ? `<button class="go nx">👑 ${TIERS[F.tier + 1]}</button>` : `<button class="go">⚔️ Fight again</button>`}<button class="back">🎒 Back to idle</button></div>`
+         ${F.door ? `<div class="first door">🚪 The door opens · Dungeon ${S().dg}</div>` : ""}
+         <div>${F.door ? `<button class="go">⚔️ Fight again</button><button class="back">🚪 On to dungeon ${S().dg}</button>` : `${next ? `<button class="go nx">👑 ${TIERS[F.tier + 1]}</button>` : `<button class="go">⚔️ Fight again</button>`}<button class="back">🎒 Back to idle</button>`}</div>`
       : `<h2>💀 Defeated</h2><div class="bx-stats"><span>👹 ${Math.max(1, Math.ceil(100 * F.boss.hp / F.boss.max))}% HP left</span><span>⏱ ${time}</span><span>${pd}</span></div>
          ${meter}<div class="bx-tip">💡 ${F.def.tip}</div>
          <div><button class="go">🔄 Retry Boss</button><button class="back">🎒 Back to idle</button></div>`;
     const me = F;
     setTimeout(() => { if (F === me) card.hidden = false; }, win ? 900 : 500);   // let the fall (or the hit) be seen first
-    const again = BOSSES.indexOf(F.def), tierNow = F.tier + (win && next ? 1 : 0), party = F.party && { ...F.party, auto: F.auto };
+    const again = BOSSES.indexOf(F.def), tierNow = F.tier + (win && next && !F.door ? 1 : 0), party = F.party && { ...F.party, auto: F.auto };
     card.querySelector(".go").onclick = () => { if (tierNow !== S().tier) { S().tier = tierNow; } start(again, tierNow, party); };
     card.querySelector(".back").onclick = () => exit();
   }
@@ -17901,7 +18233,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   }
   function exit() {
     F = null; pending = null; cancelAnimationFrame(raf);
-    root.hidden = true; open.hidden = false; card.hidden = true; rot.hidden = true;
+    root.hidden = true; open.hidden = !doorOpen(); card.hidden = true; rot.hidden = true;
     window.SEEDBORN_PAUSED = false; document.documentElement.classList.remove("ix-boss-mode");
     orient("portrait");
   }
@@ -17913,21 +18245,22 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   let gateTier = 0;
   function openGate() {
     if (IDLE.duel && IDLE.duel.busy) return;
-    gateTier = tierOk(S().tier); paintGate(); gate.hidden = false;
+    // the door's boss fights at the dungeon's tier (dungeons 1-5 Normal, 6-10 Torment I, ...), unlocked by reaching it
+    const t = IDLE.dungeon ? IDLE.dungeon.tier() : tierOk(S().tier);
+    if ((S().maxTier | 0) < t) S().maxTier = t;
+    gateTier = tierOk(t); paintGate(); gate.hidden = false;
   }
   function paintGate() {
     const d = bossOf((A() && A().stageId()) || "crypt"), done = !!S().bossCleared[clearKey(d.id, gateTier)];
     gate.innerHTML = `<button class="x" aria-label="Close">✕</button>
-      <div class="st">${STAGE_NAME[d.id] || ""}</div><h2>👑 ${d.name}</h2>
+      <div class="st">🚪 ${IDLE.dungeon ? `Dungeon ${S().dg} · ` : ""}${STAGE_NAME[d.id] || ""}</div><h2>👑 ${d.name}</h2>
       <div class="sig">Signature: <b>${d.sig}</b> · enrages at half HP</div>
-      <div class="tier"><button class="dn" aria-label="Lower tier"${gateTier <= 0 ? " disabled" : ""}>◀</button><b>${TIERS[gateTier]}</b>
-        <button class="up" aria-label="Higher tier"${gateTier >= tierOk(MAX_TIER) ? " disabled" : ""}>▶</button></div>
+      <div class="tier"><b>${TIERS[gateTier]}</b></div>
+      <div class="sig">Beat it to open the door to the next dungeon</div>
       <div class="rw${done ? " done" : ""}">${done ? "✓ Cleared at this tier · gold on every win" : `🎁 First clear: 5× gold + a <b>Legendary</b> or better${gateTier === (S().maxTier | 0) && gateTier < MAX_TIER ? ` · unlocks ${TIERS[gateTier + 1]}` : ""}`}</div>
-      <button class="go">⚔ Fight Solo Boss</button>
+      <button class="go">⚔ Fight solo</button>
       <button class="pty">👥 Party Boss</button>`;
     gate.querySelector(".x").onclick = () => { gate.hidden = true; };
-    gate.querySelector(".dn").onclick = () => { gateTier = tierOk(gateTier - 1); paintGate(); };
-    gate.querySelector(".up").onclick = () => { gateTier = tierOk(gateTier + 1); paintGate(); };
     gate.querySelector(".go").onclick = () => enter(BOSSES.indexOf(d), gateTier);
     gate.querySelector(".pty").onclick = () => paintLobby();
   }
@@ -17963,7 +18296,9 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
   }
   window.addEventListener("pagehide", () => { if (!root.hidden) orient("portrait"); });
   // no fight during a duel: the 👹 button hides while one is asked, running or showing its result
-  setInterval(() => { if (root.hidden) open.hidden = !!(IDLE.duel && IDLE.duel.busy); }, 500);
+  // 🚪 (0.24.0, owner: "'Fight dungeon boss' button only appears every 10th flr"): only at the dungeon's door
+  function doorOpen() { try { return !(IDLE.duel && IDLE.duel.busy) && !!(IDLE.dungeon && IDLE.dungeon.atDoor()); } catch (_) { return false; } }
+  setInterval(() => { if (root.hidden) { const show = doorOpen(); if (open.hidden === show) { open.hidden = !show; if (show) open.classList.remove("in"), void open.offsetWidth, open.classList.add("in"); } } }, 400);
 
   open.addEventListener("click", openGate);
   root.querySelector(".bx-rot-go").addEventListener("click", go);
