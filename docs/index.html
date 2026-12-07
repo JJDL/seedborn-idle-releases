@@ -11164,6 +11164,19 @@ body { overscroll-behavior: none; user-select: none; -webkit-user-select: none; 
 
 /* 0.9.0: the belt (free potion, mana for Ward and Fury) */
 /* 🎬 the Ultimate meter (0.29.0): a thin bar over the belt in the best skill's colour; full, it glows and pulses */
+/* 🌳 talents (0.30.0): three rows of five round buttons, the capstone's A and B side by side */
+.ix-tal { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
+.ix-tr { display: flex; align-items: center; gap: 6px; }
+.ix-tb { width: 26px; text-align: center; }
+.ix-tn { width: 34px; height: 34px; border-radius: 50%; border: 0; background: #ffffff14; color: #fff9; font: inherit; font-weight: 700; padding: 0; }
+.ix-tn.cap { width: 30px; height: 30px; border-radius: 9px; }
+.ix-tn.open { background: #ffd36a33; color: #ffd36a; box-shadow: 0 0 0 1px #ffd36a88 inset; }
+.ix-tn.on { background: #ffd36a; color: #1a1426; }
+.ix-tn.sel { outline: 2px solid #fff; outline-offset: 1px; }
+.ix-ti { font-size: 13px; opacity: .9; margin: 2px 0 4px; min-height: 2.4em; }
+.ix-tbtns button { font: inherit; color: #fff; background: #ffffff14; border: 0; border-radius: 12px; padding: 10px; }
+.ix-tbtns button:disabled { opacity: .4; }
+.ix-reroll { margin: 8px auto 0; display: block; font: inherit; color: #fff; background: #ffffff1a; border: 0; border-radius: 12px; padding: 8px 14px; }
 .ix-ult { height: 5px; margin: 0 2px 6px; border-radius: 3px; background: #ffffff1a; overflow: hidden; }
 .ix-ult i { display: block; height: 100%; width: calc(var(--u, 0) * 100%); background: var(--uc, #ffd36a); border-radius: 3px; transition: width .2s; }
 .ix-ult.full i { box-shadow: 0 0 10px var(--uc, #ffd36a); animation: ixUlt .6s ease-in-out infinite alternate; }
@@ -12532,6 +12545,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       seed: (d.seed >>> 0) || (freshSeed() >>> 0),
       runs: d.runs | 0, drops: d.drops | 0, kills: d.kills | 0,
       best: d.best | 0, eq: d.eq || null,
+      tal: Array.isArray(d.tal) ? d.tal.filter(x => typeof x === "string").slice(0, 15) : [],   // 🌳 talents (0.30.0), cleaned by TAL.clean
       hist: Array.isArray(d.hist) ? d.hist.slice(-12) : [],
       lastSeen: +d.lastSeen || 0,
       // Owner 4 Dec: "they are too fast". Playback starts at 3/4 (sim time is unchanged, so away gold is too);
@@ -13491,6 +13505,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     MERCS.roster = [];
     G.dungeon = true; G.noBoss = true; G.cleared = 0; G.mini = false; G.embRun = 0;   // 🚪 the engine's own Warden stays away: minibosses and the door instead
     if (resume) pickUp(resume); else DG.startRun();
+    TAL.start(resume);   // 🌳 the talents' run: its starting passives and levels, its once-a-run moments
     lastWave = G.wave; runStart = G.t; lastLv = G.level; lastHp = G.hp;
     FX.loot = []; FX.dead = []; FX.seen = new Set(); FX.gold = [];
     SOUND.mood(PARTY.members.size ? "party" : "calm");
@@ -13525,7 +13540,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     S.kills += kills;
     SOUND.fx("fall");
     const emb = (G.embRun || 0) + (wave > S.best ? EMB.give(2, "new record") : 0);
-    if (wave > S.best) { if (S.best) { setTimeout(() => SOUND.say("record"), 700); setTimeout(() => feel("ecstatic", 3.5, "A new record! Floor " + wave + "!"), 900); } S.best = wave; log(`New record: floor ${wave}`); }
+    if (wave > S.best) { if (S.best) { setTimeout(() => SOUND.say("record"), 700); setTimeout(() => feel("ecstatic", 3.5, "A new record! Floor " + wave + "!"), 900); } S.best = wave; log(`New record: floor ${wave}`); if (wave % TAL_FLOORS === 0 && wave / TAL_FLOORS <= TAL_MAX) { hint("talents"); DAY.paintBtn(); } }
     // The time-away estimate is what the hero earns alone, so a run you steered is left out of it.
     if (!G.hand && !G.helped && !G.resumed) { S.hist.push({ s: Math.round(secs), g: gold + piles, w: wave, k: kills, c: G.cleared | 0 }); S.hist = S.hist.slice(-12); }
     log(`Fell on floor ${wave} · ${kills} kills · +${fmt(gold + piles)} gold · 🔶 +${emb}${G.hand ? " · steered" : G.helped ? " · helped" : ""}`);
@@ -13564,6 +13579,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       let hp0 = 0; if (foes0) for (const f of foes0) hp0 += Math.max(0, f.hp);
       DG.tick();
       update(STEP);
+      TAL.step(STEP);   // 🌳 Second Wind, Regrowth, and Last Stand (which can undo a death before anything sees it)
       BELT.step(STEP, G.kills - k0);
       if (G) SK.step(STEP, G.kills - k0);
       if (G) { let hp1 = 0; if (foes0) for (const f of foes0) hp1 += Math.max(0, f.hp); ULT.gain(G.kills - k0, Math.max(0, hp0 - hp1)); ULT.step(); }
@@ -13964,7 +13980,8 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     }
     // 🗝 the come-back chest (owner 7 Dec, "rewarding to come back"): one roll for every full hour away, up to 8
     const chest = [];
-    for (let i = 0; i < Math.min(CHEST_MAX, Math.floor(away / 3600)); i++) chest.push(drop(avgW, true, null, "chest"));
+    const hours = Math.floor(away / 3600);   // 🌳 Treasure Hunter adds one
+    for (let i = 0; i < (hours ? Math.min(CHEST_MAX, hours) + TAL.chestBonus() : 0); i++) chest.push(drop(avgW, true, null, "chest"));
     const emb = EMB.give(runs * Math.floor(avgC / 2) * 0.5);   // nights away earn Embers at half the rate of play
     autoUpgrade(); FORGE.auto();
     save();
@@ -14109,6 +14126,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     face: "🙂 Tap your hero's face to talk",
     lowhp: "🧪 Health is low · tap the potion",
     noflask: "🧪 Potions refill over time and after each Warden",
+    talents: "🌳 A talent point! Spend it in 🔶 Upgrades › Talents · a new one every 3 floors of your best",
     draft: "⬆ Level up! Pick a card · passives last the run, actives fill the 3 slots by the potion",
     ult: "🎬 Ultimate! Kills fill the meter over the skills · it fires itself when the field is full · ⚙️ turns the cut-in off",
     acts: "✨ Skills cast themselves on Auto · tap the button left of the potion for Manual and cast them yourself",
@@ -14566,7 +14584,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       const a = G && !G.dead && G.acts && G.acts[i];
       if (!a || a.cd > 0) { if (hand) SOUND.fx("click"); return false; }
       if (!CAST[a.id](a.lv)) { if (hand) SOUND.fx("click"); return false; }
-      a.cd = A(a.id).cd;
+      a.cd = A(a.id).cd * TAL.cd(a.id);   // 🌳 Quick Hands, Guardian
       if (hand) G.helped = true;   // a cast by hand changes the run, as a potion does: it stays out of the time-away estimate
       if (a.id !== "ward" && a.id !== "fury") SOUND.fx("chest");
       return true;
@@ -14598,10 +14616,10 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     function draft() {
       const acts = eligible(), elm = DG.el(), here = elm && elm.id;
       const want = acts.length ? (perkRand() < 0.4 ? 2 : 1) : 0;
-      const out = draftPerks(3 - want).map(p => ({ k: "p", p }));
+      const out = TAL.perks(3 - want).map(p => ({ k: "p", p }));   // 🌳 Keen Draft / Steady Draft weigh their theme
       let n = Math.min(acts.length, 3 - out.length);
       while (n-- > 0 && acts.length) {   // the dungeon's own element is 2.5 times as likely
-        const w = acts.map(a => a.el === here ? 2.5 : 1);
+        const w = acts.map(a => TAL.actWeight(a, here));   // 2.5, 🌳 Home Ground 5; Guardian doubles Ward and Stone Skin
         let r = perkRand() * w.reduce((s, x) => s + x, 0), i = 0;
         while (i < acts.length - 1 && (r -= w[i]) > 0) i++;
         out.push({ k: "a", a: acts.splice(i, 1)[0] });
@@ -14612,7 +14630,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     function take(o) {
       if (o.k === "p") { takePerk(o.p); G.picks.push(o.p.id); return; }
       const s = G.acts.find(x => x.id === o.a.id);
-      if (s) s.lv++; else { G.acts.push({ id: o.a.id, lv: 1, cd: 1 }); hint("acts"); }
+      if (s) s.lv++; else { G.acts.push({ id: o.a.id, lv: G.acts.length ? 1 : TAL.firstActLv(), cd: 1 }); hint("acts"); }
     }
     function done(o) {
       take(o);
@@ -14647,6 +14665,11 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       const bar = $("div"); bar.className = "ix-dbar"; bar.innerHTML = "<i></i>";
       const au = $("div"); au.className = "ix-dau"; au.textContent = "🤖 Auto picks in 5 s";
       d.append(t, row, bar, au);
+      if (G.talRerolls > 0) {   // 🌳 Reroll: once a run, three new cards
+        const rr = $("button"); rr.className = "ix-reroll"; rr.textContent = "🎲 Reroll · once a run";
+        rr.addEventListener("click", e => { e.stopPropagation(); if (!card || !(G.talRerolls > 0)) return; G.talRerolls--; card = null; open(draft()); });
+        d.append(rr);
+      }
       d.hidden = false;
       SOUND.fx("levelup");
       hint("draft");
@@ -14723,7 +14746,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     }
     function gain(kills, dmg) {
       if (!G || G.dead) return;
-      G.ultM = Math.min(1, (G.ultM || 0) + kills * KILL + dmg / Math.max(1, G.stats.dmg) * DMG);
+      G.ultM = Math.min(1, (G.ultM || 0) + (kills * KILL + dmg / Math.max(1, G.stats.dmg) * DMG) * TAL.ultFill());   // 🌳 Charged
     }
     const worth = () => G.foes.length >= 3 || G.foes.some(f => f.mini);
     function step() {
@@ -14736,7 +14759,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       G.ultM = 0; G.ultAt = G.t; G.ults = (G.ults || 0) + 1;
       const strike = () => {
         if (!G || G.dead) return;
-        const dmg = Math.max(1, G.stats.dmg) * HIT * (1 + 0.25 * (lv - 1));
+        const dmg = Math.max(1, G.stats.dmg) * HIT * (1 + 0.25 * (lv - 1)) * TAL.ultHit();   // 🌳 Cataclysm
         for (const f of G.foes.slice()) { foeHurt(f, f.mini ? dmg * 0.6 : dmg); f.hit = 0.15; f.lastHit = null; f.lastHitBoom = false; vfx("nova", f.x, f.y, 0.5, col, { r: 26 }); }
         G.fx.push({ x: G.px, y: G.py, r: 10, max: 320, col, t: 0 });
         vfx("tidal", G.px, G.py, 0.7, col, { r: 360 });
@@ -17539,6 +17562,163 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
      2. The day: three goals that change every day (live play only, never the time-away estimate), a chest that grows
         with a streak of days, and one bonus chest for the first Party Boss won each day.
      Saved as S.emb { n, tot, lv: {id: level} } and S.day { d, st, cd, g: [{id, n, h, c}], all, pb }. */
+  /* ---------- 🌳 Talents (0.30.0, IDLE-TT) ----------
+     Owner 7 Dec: "deep research on skill tree, talent and stat allocation. implement the best most popular minimalist
+     configurations", then "Go with the recommended row": a 3-branch mini tree, ⚔️ Damage / 🛡 Defence / 🧭 Utility, five
+     talents each taken in order, the fifth an either/or capstone (Hades' Mirror), a point for every 3 floors of the best
+     floor ever reached (so heroes from before 0.30.0 get theirs at once), free reset (Diablo III, Vampire Survivors) and
+     an Auto button. Talents bend the level-up draft and the run's moments rather than add flat %, so they do not repeat
+     🔶 Embers (Might, Vigor ...) or the 🔨 Forge. Idle runs only: a duel's sim never reads them.
+     Saved as S.tal: the ids taken, in order, a capstone as "d5a" or "d5b". */
+  const TAL_TREE = [
+    { id: "d", sym: "⚔️", name: "Damage", nodes: [
+      { id: "d1", name: "Keen Draft", txt: "Damage cards turn up twice as often at a level-up" },
+      { id: "d2", name: "Opening Edge", txt: "Every run starts with a Damage passive already taken" },
+      { id: "d3", name: "Quick Hands", txt: "Skill cooldowns 15% shorter" },
+      { id: "d4", name: "Charged", txt: "The 🎬 Ultimate meter fills 25% faster" },
+      { id: "d5", cap: [
+        { id: "d5a", name: "Cataclysm", txt: "The Ultimate hits 50% harder" },
+        { id: "d5b", name: "Prodigy", txt: "The first skill you draft each run starts at Lv 2" }] },
+    ] },
+    { id: "f", sym: "🛡", name: "Defence", nodes: [
+      { id: "f1", name: "Steady Draft", txt: "Defence cards turn up twice as often at a level-up" },
+      { id: "f2", name: "Iron Start", txt: "Every run starts with a Defence passive already taken" },
+      { id: "f3", name: "Second Wind", txt: "The first time life falls under 30% in a run, 30% of it comes back" },
+      { id: "f4", name: "Guardian", txt: "Ward and Stone Skin turn up twice as often and come back 25% sooner" },
+      { id: "f5", cap: [
+        { id: "f5a", name: "Last Stand", txt: "Once a run, a killing blow leaves you on 1 life with a Ward up" },
+        { id: "f5b", name: "Regrowth", txt: "Under half life, 1% of it comes back every second" }] },
+    ] },
+    { id: "u", sym: "🧭", name: "Utility", nodes: [
+      { id: "u1", name: "Reroll", txt: "Once a run, 🎲 swap a level-up's three cards for three new ones" },
+      { id: "u2", name: "Head Start", txt: "Every run starts 2 levels up (picked for you)" },
+      { id: "u3", name: "Gold Nose", txt: "+15% gold" },
+      { id: "u4", name: "Home Ground", txt: "The dungeon's own element turns up twice as often again in the draft" },
+      { id: "u5", cap: [
+        { id: "u5a", name: "Prepared", txt: "Head Start becomes 4 levels" },
+        { id: "u5b", name: "Treasure Hunter", txt: "One more item in every 🗝 come-back chest" }] },
+    ] },
+  ];
+  const TAL_FLOORS = 3, TAL_MAX = 15;
+  // the order 🤖 Auto takes them: across the branches, a tier at a time, the first capstone of each
+  const TAL_AUTO = ["d1", "f1", "u1", "d2", "f2", "u2", "d3", "f3", "u3", "d4", "f4", "u4", "d5a", "f5a", "u5a"];
+  const TAL = {
+    has: id => S.tal.includes(id),
+    points: () => Math.min(TAL_MAX, Math.floor(S.best / TAL_FLOORS)),
+    free: () => TAL.points() - S.tal.length,
+    // the next talent a branch offers: its nodes are taken in order
+    next(b) { const br = TAL_TREE.find(x => x.id === b); return br.nodes.findIndex(n => !(n.cap ? n.cap.some(c => TAL.has(c.id)) : TAL.has(n.id))); },
+    can(id) {
+      if (TAL.free() <= 0 || TAL.has(id)) return false;
+      const b = id[0], i = +id[1] - 1, br = TAL_TREE.find(x => x.id === b);
+      return !!br && TAL.next(b) === i && (br.nodes[i].cap ? br.nodes[i].cap.some(c => c.id === id) : br.nodes[i].id === id);
+    },
+    take(id) {
+      if (!TAL.can(id)) return false;
+      S.tal.push(id); save();
+      const n = TAL.node(id); SOUND.fx("upgrade"); log(`🌳 ${n.name} · ${n.txt} · from the next run`);
+      return true;
+    },
+    reset() { if (!S.tal.length) return false; S.tal = []; save(); SOUND.fx("click"); log("🌳 Talents reset · every point is free again"); return true; },
+    auto() { let n = 0; for (const id of TAL_AUTO) if (TAL.can(id) && TAL.take(id)) n++; return n; },
+    node(id) { for (const br of TAL_TREE) for (const n of br.nodes) { if (n.id === id) return n; if (n.cap) { const c = n.cap.find(x => x.id === id); if (c) return c; } } return null; },
+    // a save's list, cleaned: known ids only, each branch in order, one capstone, no more than the points allow
+    clean(list) {
+      const out = [];
+      if (!Array.isArray(list)) return out;
+      const pts = Math.min(TAL_MAX, Math.floor((S.best | 0) / TAL_FLOORS));
+      for (const id of list) {
+        if (typeof id !== "string" || out.length >= pts || out.includes(id) || !TAL.node(id)) continue;
+        const b = id[0], tier = +id[1];
+        if (out.filter(x => x[0] === b).length !== tier - 1) continue;
+        out.push(id);
+      }
+      return out;
+    },
+
+    /* the hooks, each read where the thing happens */
+    // the draft's passives: Keen Draft and Steady Draft weigh their theme double, drawn from the run's own perk stream
+    perks(n) {
+      const pool = eligiblePerks().slice(), out = [];
+      const w = p => (p.theme === "Damage" && TAL.has("d1") ? 2 : 1) * (p.theme === "Defence" && TAL.has("f1") ? 2 : 1);
+      while (out.length < n && pool.length) {
+        let r = perkRand() * pool.reduce((s, p) => s + w(p), 0), i = 0;
+        while (i < pool.length - 1 && (r -= w(pool[i])) > 0) i++;
+        out.push(pool.splice(i, 1)[0]);
+      }
+      return out;
+    },
+    actWeight(a, here) { return (a.el === here ? (TAL.has("u4") ? 5 : 2.5) : 1) * ((a.id === "ward" || a.id === "skin") && TAL.has("f4") ? 2 : 1); },
+    cd(id) { return (TAL.has("d3") ? 0.85 : 1) * ((id === "ward" || id === "skin") && TAL.has("f4") ? 0.75 : 1); },
+    ultFill: () => TAL.has("d4") ? 1.25 : 1,
+    ultHit: () => TAL.has("d5a") ? 1.5 : 1,
+    firstActLv: () => TAL.has("d5b") ? 2 : 1,
+    chestBonus: () => TAL.has("u5b") ? 1 : 0,
+    // a new run (not one picked up again): the passives it starts with, and Head Start's levels
+    start(resume) {
+      G.talRerolls = TAL.has("u1") ? 1 : 0; G.talWind = TAL.has("f3"); G.talStand = TAL.has("f5a");
+      if (TAL.has("u3")) G.goldFind = (G.goldFind || 0) + 0.15;
+      if (resume) return;   // a run picked up again already has its passives and levels
+      for (const [id, theme] of [["d2", "Damage"], ["f2", "Defence"]]) {
+        if (!TAL.has(id)) continue;
+        const pool = eligiblePerks().filter(p => p.theme === theme);
+        if (!pool.length) continue;
+        const p = pool[Math.floor(perkRand() * pool.length)];
+        takePerk(p); G.picks.push(p.id);
+      }
+      const up = TAL.has("u2") ? (TAL.has("u5a") ? 4 : 2) : 0;
+      if (up) { G.level += up; G.xpNext = xpNeed(G.level); G.pendingLevels += up; G.autoLv += up; }
+    },
+    // after every step of a live run: Second Wind, Regrowth, Last Stand
+    step(dt) {
+      if (!G) return;
+      if (G.dead) {
+        if (G.talStand && !G.idleEnded) {   // 🛡 Last Stand: once a run, the killing blow leaves 1 life and a Ward
+          G.talStand = false; G.dead = false; G.hp = 1; G.killedBy = null;
+          BELT.ward(3); SOUND.fx("roar"); feel("brave", 2.5, "Not yet!"); log("🛡 Last Stand! On 1 life, with a Ward up");
+        }
+        return;
+      }
+      const f = G.hp / G.hpMax;
+      if (G.talWind && f < 0.3) { G.talWind = false; G.hp = Math.min(G.hpMax, G.hp + G.hpMax * 0.3); SOUND.fx("gulp"); log("🛡 Second Wind · 30% life back"); }
+      if (TAL.has("f5b") && f < 0.5) G.hp = Math.min(G.hpMax, G.hp + G.hpMax * 0.01 * dt);
+    },
+
+    /* the screen: a section of 🔶 Upgrades. Three rows of five, a tap reads a talent and a second takes it. */
+    sel: null,
+    paint(g) {
+      const pts = TAL.points(), free = TAL.free();
+      $("div", "ix-gt", g).textContent = `🌳 Talents · ${free} of ${pts} point${pts === 1 ? "" : "s"} free`;
+      $("div", "ix-en", g).textContent = pts >= TAL_MAX
+        ? "Every point earned. Reset is free: try another build."
+        : `A point for every ${TAL_FLOORS} floors of your best (🏆 ${S.best}) · next at floor ${(pts + 1) * TAL_FLOORS} · reset is free`;
+      const tree = $("div", "ix-tal", g);
+      for (const br of TAL_TREE) {
+        const row = $("div", "ix-tr", tree);
+        $("span", "ix-tb", row).textContent = br.sym;
+        br.nodes.forEach((n, i) => {
+          for (const c of n.cap || [n]) {
+            const on = TAL.has(c.id), open = TAL.can(c.id), b = $("button", "ix-tn" + (on ? " on" : open ? " open" : "") + (n.cap ? " cap" : "") + (TAL.sel === c.id ? " sel" : ""), row);
+            b.textContent = n.cap ? (c.id.endsWith("a") ? "A" : "B") : String(i + 1);
+            b.setAttribute("aria-label", `${c.name}: ${c.txt}${on ? " (taken)" : ""}`);
+            b.onclick = e => { e.stopPropagation(); if (TAL.sel === c.id && open) { TAL.take(c.id); TAL.sel = null; } else TAL.sel = c.id; DAY.paint(); };
+          }
+        });
+      }
+      const s = TAL.sel && TAL.node(TAL.sel), info = $("div", "ix-ti", g);
+      if (s) {
+        $("b", "", info).textContent = s.name;
+        $("span", "", info).textContent = " · " + s.txt + (TAL.has(TAL.sel) ? " ✓" : TAL.can(TAL.sel) ? " · tap again to take it" : free <= 0 ? " · no point free" : " · take the ones before it first");
+      } else info.textContent = "Tap a talent to read it · the capstones (A or B) are one or the other";
+      const btns = $("div", "ix-bulk ix-tbtns", g);
+      const au = $("button", "", btns); au.textContent = "🤖 Auto"; au.disabled = free <= 0;
+      au.setAttribute("aria-label", "Spend the free points for me"); au.onclick = e => { e.stopPropagation(); TAL.auto(); DAY.paint(); };
+      const rs = $("button", "", btns); rs.textContent = "↺ Reset"; rs.disabled = !S.tal.length;
+      rs.setAttribute("aria-label", "Take every talent back, for free"); rs.onclick = e => { e.stopPropagation(); TAL.reset(); TAL.sel = null; DAY.paint(); };
+    },
+  };
+  S.tal = TAL.clean(S.tal);
+
   const EMB_UPS = [
     { id: "might", sym: "🗡️", name: "Might", max: 25, each: "+6% damage", cost: l => 5 + 4 * l },
     { id: "vigor", sym: "❤️", name: "Vigor", max: 25, each: "+6% life", cost: l => 5 + 4 * l },
@@ -17652,7 +17832,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
       if (!el.embB) return;
       const n = DAY.ready(), i = el.embB.querySelector("i");
       i.hidden = !n; i.textContent = n;
-      el.embB.classList.toggle("new", !n && EMB_UPS.some(u => EMB.lv(u.id) < u.max && S.emb.n >= u.cost(EMB.lv(u.id))));
+      el.embB.classList.toggle("new", !n && (TAL.free() > 0 || EMB_UPS.some(u => EMB.lv(u.id) < u.max && S.emb.n >= u.cost(EMB.lv(u.id)))));
       if (!embEl.hidden) DAY.paint();
     },
     open() { DAY.roll(); embEl.hidden = false; embEl.scrollTop = 0; DAY.paint(); },
@@ -17696,6 +17876,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
         const b = $("button", "go", r), cost = u.cost(l); b.textContent = `🔶 ${cost}`; b.disabled = S.emb.n < cost;
         b.onclick = e => { e.stopPropagation(); EMB.buy(u.id); DAY.paint(); };
       }
+      TAL.paint(g);
     },
   };
   /* ---------- 🔨 the Forge (0.25.0) ----------
@@ -18387,7 +18568,7 @@ window.SEEDBORN_VOICE = {"legend":"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAA
     sets: { SETS, SET_P, setFor, setBonus, setOwned, maybeSet, beams: () => FX.loot },
     drops: { LUCK, LUCK_START, ITEM_P, chooseDrop, tierAt, luckHz, made: () => dropsMade },
     // for net.js (internet duels), which lives in its own file: the few inner things it needs, and nothing it could use to move gold
-    newRun, daily: DAY, embers: EMB, dungeon: DG, skills: SK, forge: FORGE, gems: GEMS, empower: EMP, emberUps: EMB_UPS, hooks: { cleanRun, catchUp, cleanDay, cleanEmb, batt: BATT, log, feel, caption, hint, cleanSrc, heroLevel, computed, ref: REF, wall: WALL, mySrc: () => DUEL.mySrc(), vibe } };   // console hooks for testing
+    newRun, daily: DAY, embers: EMB, talents: TAL, talTree: TAL_TREE, dungeon: DG, skills: SK, forge: FORGE, gems: GEMS, empower: EMP, emberUps: EMB_UPS, hooks: { cleanRun, catchUp, cleanDay, cleanEmb, batt: BATT, log, feel, caption, hint, cleanSrc, heroLevel, computed, ref: REF, wall: WALL, mySrc: () => DUEL.mySrc(), vibe } };   // console hooks for testing
 
   S.stage = S.dg - 1;   // 🚪 the environment is the dungeon's (it used to change at every Warden)
   settleAway();
